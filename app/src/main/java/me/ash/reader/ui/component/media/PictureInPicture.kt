@@ -1,6 +1,27 @@
 package me.ash.reader.ui.component.media
 
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ContextWrapper
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import me.ash.reader.R
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -55,6 +76,22 @@ object PictureInPicture {
     /** An HTML5 video inside a WebView is in its own fullscreen view. */
     private val _webFullscreen = MutableStateFlow(false)
     val webFullscreen: StateFlow<Boolean> = _webFullscreen.asStateFlow()
+
+    /** The full-screen player is showing (opened from a fullscreen button or from PiP). */
+    private val _fullscreenPlayer = MutableStateFlow(false)
+    val fullscreenPlayer: StateFlow<Boolean> = _fullscreenPlayer.asStateFlow()
+
+    /** The video moved out of the article (PiP window or full-screen player). */
+    val isVideoDetached: Boolean
+        get() = _isInPip.value || _fullscreenPlayer.value
+
+    fun openFullscreenPlayer() {
+        _fullscreenPlayer.value = true
+    }
+
+    fun closeFullscreenPlayer() {
+        _fullscreenPlayer.value = false
+    }
 
     private var embedWebView: WebView? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -112,6 +149,9 @@ object PictureInPicture {
         embedWebView = null
         _activeEmbed.value = null
         _embedPlaying.value = false
+        if (MediaPlayback.state.value.mediaId == null || !MediaPlayback.state.value.isVideo) {
+            _fullscreenPlayer.value = false
+        }
     }
 
     /** Pauses the embedded player (app going to the background: YouTube must not play there). */
@@ -213,45 +253,118 @@ private class EmbedWebViewClient(private val context: Context) : WebViewClient()
 }
 
 /**
- * Drawn over the whole app while in PiP: just the video, filling the small window. The app
- * underneath stays composed, so leaving PiP returns to exactly where you were.
+ * The video, taken out of the article: fills the PiP window while in picture-in-picture, and
+ * becomes a full-screen player (with controls and a close button) when you tap the PiP
+ * window's expand button or a player's fullscreen button. The app underneath stays composed,
+ * so closing returns to exactly where you were in the article.
  */
 @OptIn(UnstableApi::class)
 @Composable
 fun PictureInPictureOverlay() {
     val inPip by PictureInPicture.isInPip.collectAsState()
-    if (!inPip) return
+    val fullscreen by PictureInPicture.fullscreenPlayer.collectAsState()
+    if (!inPip && !fullscreen) return
     val webFullscreen by PictureInPicture.webFullscreen.collectAsState()
     val playback by MediaPlayback.state.collectAsState()
     val controller by MediaPlayback.controller.collectAsState()
     val activeEmbed by PictureInPicture.activeEmbed.collectAsState()
     val player = controller
+    val showNative =
+        playback.isVideo && player != null && (playback.isPlaying || activeEmbed == null)
+    val showEmbed = !showNative && activeEmbed != null
+
+    // Nothing to show any more (video finished and was cleared, embed closed): leave.
+    if (fullscreen && !inPip && !showNative && !showEmbed && !webFullscreen) {
+        LaunchedEffect(Unit) { PictureInPicture.closeFullscreenPlayer() }
+        return
+    }
+
+    val showControls = fullscreen && !inPip
+    if (showControls) {
+        BackHandler { PictureInPicture.closeFullscreenPlayer() }
+        ImmersiveMode()
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         when {
             // A WebView video in its own fullscreen view is already on top of everything.
             webFullscreen -> Unit
-            playback.isVideo && player != null && (playback.isPlaying || activeEmbed == null) ->
+            showNative ->
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
                         PlayerView(context).apply {
-                            useController = false
                             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                             setBackgroundColor(AndroidColor.BLACK)
+                            setShowNextButton(false)
+                            setShowPreviousButton(false)
+                            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                            keepScreenOn = true
+                            // The fullscreen button exits back to the article.
+                            setFullscreenButtonClickListener {
+                                PictureInPicture.closeFullscreenPlayer()
+                            }
                         }
                     },
-                    update = { view -> if (view.player !== player) view.player = player },
+                    update = { view ->
+                        if (view.player !== player) view.player = player
+                        view.useController = showControls
+                        view.setFullscreenButtonState(true)
+                    },
                     onRelease = { view -> view.player = null },
                 )
-            activeEmbed != null ->
+            showEmbed ->
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
-                        FrameLayout(context).also { PictureInPicture.attachEmbedTo(it) }
+                        FrameLayout(context).also {
+                            it.keepScreenOn = true
+                            PictureInPicture.attachEmbedTo(it)
+                        }
                     },
                     onRelease = { container -> PictureInPicture.detachEmbedFrom(container) },
                 )
         }
+
+        if (showControls && !webFullscreen) {
+            IconButton(
+                modifier =
+                    Modifier.align(Alignment.TopStart)
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(8.dp)
+                        .background(Color.Black.copy(alpha = 0.5f), CircleShape),
+                onClick = { PictureInPicture.closeFullscreenPlayer() },
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.close),
+                    tint = Color.White,
+                )
+            }
+        }
     }
+}
+
+/** Hides the status and navigation bars while composed (swipe from an edge to peek). */
+@Composable
+private fun ImmersiveMode() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = view.context.findActivity()?.window
+        val insetsController = window?.let { WindowInsetsControllerCompat(it, view) }
+        insetsController?.apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        onDispose { insetsController?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+}
+
+private fun Context.findActivity(): Activity? {
+    var context: Context? = this
+    while (context is ContextWrapper) {
+        if (context is Activity) return context
+        context = context.baseContext
+    }
+    return null
 }

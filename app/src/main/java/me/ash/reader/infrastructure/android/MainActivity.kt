@@ -287,11 +287,26 @@ class MainActivity : AppCompatActivity() {
         newConfig: Configuration,
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        PictureInPicture.setInPip(isInPictureInPictureMode)
-        if (!isInPictureInPictureMode && lifecycle.currentState == Lifecycle.State.CREATED) {
+        if (isInPictureInPictureMode) {
+            PictureInPicture.setInPip(true)
+            return
+        }
+        if (lifecycle.currentState == Lifecycle.State.CREATED) {
             // The PiP window was closed (not expanded back to the app): stop the video.
+            PictureInPicture.closeFullscreenPlayer()
+            PictureInPicture.setInPip(false)
             if (MediaPlayback.state.value.isVideo) MediaPlayback.pause()
             PictureInPicture.releaseEmbed()
+        } else {
+            // Expanded from the PiP window: continue in the full-screen player, like iOS,
+            // rather than dropping back into the article. (Set before leaving PiP so the
+            // video never flashes back into the article.)
+            when (PictureInPicture.currentSourceOrPaused()) {
+                PictureInPicture.Source.NativeVideo,
+                PictureInPicture.Source.Embedded -> PictureInPicture.openFullscreenPlayer()
+                else -> Unit
+            }
+            PictureInPicture.setInPip(false)
         }
     }
 

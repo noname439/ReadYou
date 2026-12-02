@@ -47,16 +47,17 @@ fun EmbeddedVideoPlayer(
 ) {
     val activeEmbed by PictureInPicture.activeEmbed.collectAsState()
     val inPip by PictureInPicture.isInPip.collectAsState()
+    val fullscreenPlayer by PictureInPicture.fullscreenPlayer.collectAsState()
     val webFullscreen by PictureInPicture.webFullscreen.collectAsState()
     val isActive = activeEmbed == video
-    // In PiP the shared WebView moves to the PiP overlay (unless it is showing its own
-    // fullscreen view, which must not be moved).
-    val showInline = isActive && (!inPip || webFullscreen)
+    // In PiP / the full-screen player the shared WebView moves to the overlay (unless it is
+    // showing its own fullscreen view, which must not be moved).
+    val showInline = isActive && (!(inPip || fullscreenPlayer) || webFullscreen)
 
     // Leaving the article stops the video; entering PiP does not (the overlay takes over).
     DisposableEffect(video) {
         onDispose {
-            if (!PictureInPicture.isInPip.value && PictureInPicture.activeEmbed.value == video) {
+            if (!PictureInPicture.isVideoDetached && PictureInPicture.activeEmbed.value == video) {
                 PictureInPicture.releaseEmbed()
             }
         }
@@ -81,7 +82,7 @@ fun EmbeddedVideoPlayer(
                     onRelease = { container -> PictureInPicture.detachEmbedFrom(container) },
                 )
             } else if (isActive) {
-                // Playing in the PiP window.
+                // Playing in the PiP window or the full-screen player.
             } else {
                 val thumbnail = video.thumbnailUrl
                 if (thumbnail != null) {

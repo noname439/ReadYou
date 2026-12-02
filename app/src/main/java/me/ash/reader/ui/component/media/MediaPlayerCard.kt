@@ -294,9 +294,10 @@ private fun VideoPlayerCard(spec: MediaSpec, modifier: Modifier) {
     val state by MediaPlayback.state.collectAsState()
     val controller by MediaPlayback.controller.collectAsState()
     val isCurrent = state.mediaId == spec.url
-    var isFullscreen by rememberSaveable(spec.url) { mutableStateOf(false) }
-    // While in picture-in-picture the PiP overlay owns the video surface.
+    // In picture-in-picture and in the full-screen player, the overlay owns the video surface.
     val inPip by PictureInPicture.isInPip.collectAsState()
+    val fullscreenPlayer by PictureInPicture.fullscreenPlayer.collectAsState()
+    val isDetached = inPip || fullscreenPlayer
     val shape = RoundedCornerShape(16.dp)
     val player = controller
 
@@ -306,10 +307,12 @@ private fun VideoPlayerCard(spec: MediaSpec, modifier: Modifier) {
                 Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(shape).background(Color.Black),
             contentAlignment = Alignment.Center,
         ) {
-            if (isCurrent && player != null && !isFullscreen && !inPip) {
+            if (isCurrent && player != null && !isDetached) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
-                    factory = { ctx -> createPlayerView(ctx) { isFullscreen = it } },
+                    factory = { ctx ->
+                        createPlayerView(ctx) { PictureInPicture.openFullscreenPlayer() }
+                    },
                     update = { view ->
                         if (view.player !== player) view.player = player
                         view.setFullscreenButtonState(false)
@@ -327,7 +330,7 @@ private fun VideoPlayerCard(spec: MediaSpec, modifier: Modifier) {
                 }
                 Box(
                     modifier =
-                        Modifier.fillMaxSize().clickable(enabled = !isCurrent || player == null || inPip) {
+                        Modifier.fillMaxSize().clickable(enabled = !isCurrent || player == null || isDetached) {
                             MediaPlayback.play(context, spec)
                         },
                     contentAlignment = Alignment.Center,
@@ -364,49 +367,6 @@ private fun VideoPlayerCard(spec: MediaSpec, modifier: Modifier) {
                 text = stringResource(R.string.media_playback_error),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
-            )
-        }
-    }
-
-    if (isFullscreen && isCurrent && player != null && !inPip) {
-        FullscreenVideo(player = player, onExit = { isFullscreen = false })
-    }
-}
-
-@OptIn(UnstableApi::class)
-@Composable
-private fun FullscreenVideo(player: Player, onExit: () -> Unit) {
-    Dialog(
-        onDismissRequest = onExit,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        DisposableEffect(window) {
-            if (window != null) {
-                window.setLayout(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                )
-                WindowCompat.setDecorFitsSystemWindows(window, false)
-                WindowInsetsControllerCompat(window, window.decorView).apply {
-                    hide(WindowInsetsCompat.Type.systemBars())
-                    systemBarsBehavior =
-                        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                }
-            }
-            onDispose {}
-        }
-        Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { ctx ->
-                    createPlayerView(ctx) { fullscreen -> if (!fullscreen) onExit() }
-                },
-                update = { view ->
-                    if (view.player !== player) view.player = player
-                    view.setFullscreenButtonState(true)
-                },
-                onRelease = { view -> view.player = null },
             )
         }
     }
