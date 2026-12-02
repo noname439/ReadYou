@@ -5,7 +5,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -99,6 +103,21 @@ fun RYWebView(
     // YouTube/Vimeo iframes are re-pointed at a player page served under the app's origin.
     val webContent = remember(content) { EmbeddedVideos.rewriteIframes(content) }
 
+    // Embedded YouTube players must not keep playing when the app is not on screen
+    // (picture-in-picture does not stop the Activity, so it is unaffected).
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, webView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                // Only the embedded web players; article <audio> keeps playing in the background.
+                Lifecycle.Event.ON_STOP -> webView.evaluateJavascript(PauseEmbedsScript, null)
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     AndroidView(
         modifier = modifier,
         factory = { webView },
@@ -144,3 +163,7 @@ fun RYWebView(
         },
     )
 }
+
+private const val PauseEmbedsScript =
+    "document.querySelectorAll('iframe.ry-video').forEach(function(f) {" +
+        " try { f.contentWindow.postMessage('ry-pause', '*'); } catch (e) {} });"

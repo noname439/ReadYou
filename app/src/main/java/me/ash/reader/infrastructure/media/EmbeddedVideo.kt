@@ -45,6 +45,9 @@ data class EmbeddedVideo(
                 Provider.YouTube -> {
                     params += "playsinline=1"
                     params += "rel=0"
+                    // Lets the app ask the player to pause and read its state (IFrame API).
+                    params += "enablejsapi=1"
+                    params += "origin=" + URLEncoder.encode(EmbeddedVideos.appOrigin, "UTF-8")
                     startSeconds?.let { params += "start=$it" }
                     "https://www.youtube.com/embed/$id"
                 }
@@ -170,6 +173,46 @@ object EmbeddedVideos {
     private fun escapeAttribute(value: String): String =
         value.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;")
 
+    /**
+     * Talks to the provider player with its documented postMessage API: YouTube IFrame API
+     * commands/state, Vimeo "pause". The app calls ryCommand('pauseVideo' | 'playVideo'); the
+     * article page can send 'ry-pause'. Player state is reported to RYEmbed.onState(state).
+     */
+    private const val WRAPPER_SCRIPT =
+        """
+        (function() {
+            var frame = document.getElementById('player');
+            function post(message) {
+                try { frame.contentWindow.postMessage(JSON.stringify(message), '*'); } catch (e) {}
+            }
+            window.ryCommand = function(func) {
+                if (frame.src.indexOf('vimeo.com') !== -1) {
+                    post({ method: func === 'pauseVideo' ? 'pause' : 'play' });
+                } else {
+                    post({ event: 'command', func: func, args: [], id: 1, channel: 'widget' });
+                }
+            };
+            window.addEventListener('message', function(event) {
+                if (event.data === 'ry-pause') { window.ryCommand('pauseVideo'); return; }
+                if (event.source !== frame.contentWindow) return;
+                var data = event.data;
+                try { if (typeof data === 'string') data = JSON.parse(data); } catch (e) { return; }
+                if (!data) return;
+                var state = null;
+                if (data.event === 'onStateChange' && typeof data.info === 'number') state = data.info;
+                if (data.event === 'infoDelivery' && data.info && typeof data.info.playerState === 'number') state = data.info.playerState;
+                if (state !== null && window.RYEmbed) window.RYEmbed.onState(state);
+            });
+            frame.addEventListener('load', function() {
+                var tries = 0;
+                var timer = setInterval(function() {
+                    post({ event: 'listening', id: 1, channel: 'widget' });
+                    if (++tries > 20) clearInterval(timer);
+                }, 250);
+            });
+        })();
+        """
+
     /** A tiny page that hosts the provider's player and lets it go fullscreen. */
     fun wrapperHtml(embedUrl: String): String =
         """
@@ -185,10 +228,13 @@ object EmbeddedVideos {
         </style>
         </head>
         <body>
-        <iframe src="${escapeAttribute(embedUrl)}"
+        <iframe id="player" src="${escapeAttribute(embedUrl)}"
             referrerpolicy="strict-origin-when-cross-origin"
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share"
             allowfullscreen></iframe>
+        <script>
+        $WRAPPER_SCRIPT
+        </script>
         </body>
         </html>
         """

@@ -295,6 +295,8 @@ private fun VideoPlayerCard(spec: MediaSpec, modifier: Modifier) {
     val controller by MediaPlayback.controller.collectAsState()
     val isCurrent = state.mediaId == spec.url
     var isFullscreen by rememberSaveable(spec.url) { mutableStateOf(false) }
+    // While in picture-in-picture the PiP overlay owns the video surface.
+    val inPip by PictureInPicture.isInPip.collectAsState()
     val shape = RoundedCornerShape(16.dp)
     val player = controller
 
@@ -304,7 +306,7 @@ private fun VideoPlayerCard(spec: MediaSpec, modifier: Modifier) {
                 Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(shape).background(Color.Black),
             contentAlignment = Alignment.Center,
         ) {
-            if (isCurrent && player != null && !isFullscreen) {
+            if (isCurrent && player != null && !isFullscreen && !inPip) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx -> createPlayerView(ctx) { isFullscreen = it } },
@@ -325,7 +327,7 @@ private fun VideoPlayerCard(spec: MediaSpec, modifier: Modifier) {
                 }
                 Box(
                     modifier =
-                        Modifier.fillMaxSize().clickable(enabled = !isCurrent || player == null) {
+                        Modifier.fillMaxSize().clickable(enabled = !isCurrent || player == null || inPip) {
                             MediaPlayback.play(context, spec)
                         },
                     contentAlignment = Alignment.Center,
@@ -366,7 +368,7 @@ private fun VideoPlayerCard(spec: MediaSpec, modifier: Modifier) {
         }
     }
 
-    if (isFullscreen && isCurrent && player != null) {
+    if (isFullscreen && isCurrent && player != null && !inPip) {
         FullscreenVideo(player = player, onExit = { isFullscreen = false })
     }
 }

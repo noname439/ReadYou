@@ -69,6 +69,10 @@ data class PlaybackUiState(
     val durationMs: Long = 0L,
     val speed: Float = 1f,
     val errorMessage: String? = null,
+    /** The loaded item is a video (drives picture-in-picture). */
+    val isVideo: Boolean = false,
+    /** Display aspect ratio of the video, or 0 if unknown. */
+    val videoAspectRatio: Float = 0f,
 )
 
 /**
@@ -78,6 +82,7 @@ data class PlaybackUiState(
 object MediaPlayback {
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
+    private val videoMediaIds = mutableSetOf<String>()
     private val pendingActions = mutableListOf<(MediaController) -> Unit>()
 
     private val _controller = MutableStateFlow<MediaController?>(null)
@@ -109,6 +114,14 @@ object MediaPlayback {
                 isEnded = player.playbackState == Player.STATE_ENDED,
                 durationMs = player.duration.takeIf { it > 0 } ?: 0L,
                 speed = player.playbackParameters.speed,
+                isVideo =
+                    (mediaId != null && mediaId in videoMediaIds) || player.videoSize.width > 0,
+                videoAspectRatio =
+                    player.videoSize.let { size ->
+                        if (size.width > 0 && size.height > 0)
+                            size.width * size.pixelWidthHeightRatio / size.height
+                        else 0f
+                    },
                 // Keep showing an error until the user starts something else.
                 errorMessage =
                     if (player.playerError != null && mediaId == previous.mediaId)
@@ -163,7 +176,8 @@ object MediaPlayback {
     fun isCurrent(spec: MediaSpec): Boolean = _state.value.mediaId == spec.url
 
     /** Plays [spec], or resumes it if it is already the loaded item. */
-    fun play(context: Context, spec: MediaSpec) =
+    fun play(context: Context, spec: MediaSpec) {
+        if (spec.isVideo) videoMediaIds += spec.url
         withController(context) { player ->
             if (player.currentMediaItem?.mediaId == spec.url) {
                 if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
@@ -175,6 +189,23 @@ object MediaPlayback {
                 player.play()
             }
         }
+    }
+
+    fun pause() {
+        _controller.value?.takeIf { it.isConnected }?.pause()
+    }
+
+    /** Play/pause for whatever is loaded (used by picture-in-picture buttons). */
+    fun togglePlayPauseCurrent() {
+        val player = _controller.value?.takeIf { it.isConnected } ?: return
+        if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) {
+            player.pause()
+        } else {
+            if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
+            if (player.playbackState == Player.STATE_IDLE) player.prepare()
+            player.play()
+        }
+    }
 
     fun togglePlayPause(context: Context, spec: MediaSpec) {
         val player = _controller.value

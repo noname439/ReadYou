@@ -204,6 +204,8 @@
     <string name="media_pause">Pause</string>
     <string name="media_rewind">Rewind 10 seconds</string>
     <string name="media_forward">Forward 30 seconds</string>
+    <string name="media_rewind_short">Rewind</string>
+    <string name="media_forward_short">Forward</string>
     <string name="media_playback_error">Couldn\'t play this media. The link may be broken or the format unsupported.</string>
     <string name="text">Text</string>
     <string name="font_size">Font size</string>

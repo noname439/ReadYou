@@ -1,15 +1,5 @@
 package me.ash.reader.ui.component.media
 
-import android.annotation.SuppressLint
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.graphics.Color as AndroidColor
-import android.net.Uri
-import android.view.ViewGroup
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -26,11 +16,11 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,9 +33,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import coil.size.Scale
 import me.ash.reader.R
 import me.ash.reader.infrastructure.media.EmbeddedVideo
-import me.ash.reader.infrastructure.media.EmbeddedVideos
 import me.ash.reader.ui.component.base.RYAsyncImage
-import me.ash.reader.ui.component.webview.FullscreenWebChromeClient
 
 /**
  * Reeder-style embedded player for YouTube/Vimeo/Dailymotion: shows the thumbnail first, and
@@ -57,7 +45,22 @@ fun EmbeddedVideoPlayer(
     modifier: Modifier = Modifier,
     title: String? = null,
 ) {
-    var isActive by rememberSaveable(video.watchUrl) { mutableStateOf(false) }
+    val activeEmbed by PictureInPicture.activeEmbed.collectAsState()
+    val inPip by PictureInPicture.isInPip.collectAsState()
+    val webFullscreen by PictureInPicture.webFullscreen.collectAsState()
+    val isActive = activeEmbed == video
+    // In PiP the shared WebView moves to the PiP overlay (unless it is showing its own
+    // fullscreen view, which must not be moved).
+    val showInline = isActive && (!inPip || webFullscreen)
+
+    // Leaving the article stops the video; entering PiP does not (the overlay takes over).
+    DisposableEffect(video) {
+        onDispose {
+            if (!PictureInPicture.isInPip.value && PictureInPicture.activeEmbed.value == video) {
+                PictureInPicture.releaseEmbed()
+            }
+        }
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Box(
@@ -68,16 +71,17 @@ fun EmbeddedVideoPlayer(
                     .background(Color.Black),
             contentAlignment = Alignment.Center,
         ) {
-            if (isActive) {
+            if (showInline) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
-                    factory = { context -> createEmbedWebView(context, video) },
-                    onRelease = { webView ->
-                        webView.stopLoading()
-                        webView.loadUrl("about:blank")
-                        webView.destroy()
+                    factory = { context ->
+                        PictureInPicture.obtainEmbedWebView(context, video)
+                        FrameLayout(context).also { PictureInPicture.attachEmbedTo(it) }
                     },
+                    onRelease = { container -> PictureInPicture.detachEmbedFrom(container) },
                 )
+            } else if (isActive) {
+                // Playing in the PiP window.
             } else {
                 val thumbnail = video.thumbnailUrl
                 if (thumbnail != null) {
@@ -89,7 +93,8 @@ fun EmbeddedVideoPlayer(
                     )
                 }
                 Box(
-                    modifier = Modifier.fillMaxSize().clickable { isActive = true },
+                    modifier =
+                        Modifier.fillMaxSize().clickable { PictureInPicture.activateEmbed(video) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
@@ -131,45 +136,5 @@ fun EmbeddedVideoPlayer(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-    }
-}
-
-@SuppressLint("SetJavaScriptEnabled")
-private fun createEmbedWebView(context: Context, video: EmbeddedVideo): WebView =
-    WebView(context).apply {
-        layoutParams =
-            ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            )
-        setBackgroundColor(AndroidColor.BLACK)
-        settings.javaScriptEnabled = true
-        settings.domStorageEnabled = true
-        // The user already tapped play on our thumbnail.
-        settings.mediaPlaybackRequiresUserGesture = false
-        webChromeClient = FullscreenWebChromeClient(context)
-        webViewClient = EmbedWebViewClient(context)
-        // Loading under https://<app id> is how YouTube identifies the embedding app.
-        loadDataWithBaseURL(
-            EmbeddedVideos.appOrigin + "/",
-            EmbeddedVideos.wrapperHtml(video.embedUrl(autoplay = true)),
-            "text/html",
-            "UTF-8",
-            null,
-        )
-    }
-
-/** Keeps the player inside the frame; links that leave it (e.g. "Watch on YouTube") open outside. */
-private class EmbedWebViewClient(private val context: Context) : WebViewClient() {
-    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-        val uri = request?.url ?: return false
-        if (!request.isForMainFrame) return false
-        try {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(uri.toString()))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        } catch (e: ActivityNotFoundException) {}
-        return true
     }
 }

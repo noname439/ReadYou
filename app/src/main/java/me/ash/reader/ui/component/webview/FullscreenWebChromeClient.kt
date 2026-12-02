@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import me.ash.reader.ui.component.media.PictureInPicture
 
 /** Shows a WebView video fullscreen on top of the Activity, hiding the system bars. */
 class FullscreenWebChromeClient(private val context: Context) : WebChromeClient() {
@@ -67,6 +68,7 @@ class FullscreenWebChromeClient(private val context: Context) : WebChromeClient(
         customView = view
         container = frame
         customViewCallback = callback
+        PictureInPicture.setWebFullscreen(true)
         // Back leaves fullscreen instead of leaving the article underneath it.
         backCallback =
             object : OnBackPressedCallback(true) {
@@ -85,6 +87,7 @@ class FullscreenWebChromeClient(private val context: Context) : WebChromeClient(
             WindowInsetsControllerCompat(activity.window, activity.window.decorView)
                 .show(WindowInsetsCompat.Type.systemBars())
         }
+        if (customView != null) PictureInPicture.setWebFullscreen(false)
         backCallback?.remove()
         backCallback = null
         customViewCallback?.onCustomViewHidden()

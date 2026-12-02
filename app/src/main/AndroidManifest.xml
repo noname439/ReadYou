@@ -55,6 +55,7 @@
             android:name=".infrastructure.android.MainActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|density"
             android:exported="true"
+            android:supportsPictureInPicture="true"
             android:launchMode="singleInstance"
             android:theme="@style/Theme.Reader"
             android:windowSoftInputMode="adjustResize">
