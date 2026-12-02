@@ -23,10 +23,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import java.util.Date
+import me.ash.reader.infrastructure.media.EmbeddedVideo
 import me.ash.reader.infrastructure.media.MediaSpec
 import me.ash.reader.infrastructure.preference.LocalReadingRenderer
 import me.ash.reader.infrastructure.preference.LocalReadingSubheadUpperCase
 import me.ash.reader.infrastructure.preference.ReadingRendererPreference
+import me.ash.reader.ui.component.media.EmbeddedVideoPlayer
 import me.ash.reader.ui.component.media.MediaPlayerCard
 import me.ash.reader.ui.component.reader.LocalTextContentWidth
 import me.ash.reader.ui.component.reader.Reader
@@ -46,6 +48,7 @@ fun Content(
     link: String? = null,
     publishedDate: Date,
     enclosure: MediaSpec? = null,
+    linkVideo: EmbeddedVideo? = null,
     scrollState: ScrollState,
     listState: LazyListState,
     isLoading: Boolean,
@@ -94,6 +97,25 @@ fun Content(
                 }
             }
 
+    // Articles that *are* a video (YouTube channel feeds, Vimeo, ...) get the player on top,
+    // unless the body already embeds that same video.
+    val videoCard: (@Composable () -> Unit)? =
+        linkVideo
+            ?.takeIf { !content.contains(it.id) }
+            ?.let { video ->
+                @Composable {
+                    DisableSelection {
+                        EmbeddedVideoPlayer(
+                            video = video,
+                            modifier =
+                                Modifier.then(maxWidthModifier)
+                                    .padding(horizontal = 12.dp)
+                                    .padding(top = 8.dp, bottom = 16.dp),
+                        )
+                    }
+                }
+            }
+
     if (isLoading) {
         Column { LoadingIndicator(modifier = Modifier.size(56.dp)) }
     } else {
@@ -116,6 +138,8 @@ fun Content(
                             Spacer(modifier = Modifier.height(64.dp))
                             // padding
                             headline()
+
+                            videoCard?.invoke()
 
                             enclosureCard?.invoke()
 
@@ -147,6 +171,10 @@ fun Content(
                             // padding
                             Spacer(modifier = Modifier.height(contentPadding.calculateTopPadding()))
                             headline()
+                        }
+
+                        if (videoCard != null) {
+                            item { videoCard() }
                         }
 
                         if (enclosureCard != null) {

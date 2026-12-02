@@ -52,8 +52,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import java.io.InputStream
 import me.ash.reader.R
+import me.ash.reader.infrastructure.media.EmbeddedVideos
 import me.ash.reader.infrastructure.media.MediaSpec
 import me.ash.reader.infrastructure.media.MediaTypes
+import me.ash.reader.ui.component.media.EmbeddedVideoPlayer
 import me.ash.reader.ui.component.media.MediaPlayerCard
 import me.ash.reader.infrastructure.preference.LocalReadingImageMaximize
 import me.ash.reader.ui.ext.requiresBidi
@@ -632,59 +634,20 @@ private fun TextComposer.appendTextChildren(
                     }
 
                     "iframe" -> {
-                        val video: Video? = getVideo(element.attr("abs:src"))
+                        val embedded =
+                            EmbeddedVideos.parse(element.attr("abs:src").ifBlank { element.attr("src") })
 
-                        if (video != null) {
+                        if (embedded != null) {
                             appendImage(onLinkClick = onLinkClick) {
                                 lazyListScope.item {
                                     val contentWidth = LocalImageContentWidth.current
                                     Column(
                                         modifier =
                                             Modifier.width(contentWidth)
-                                                .padding(vertical = 32.dp)
+                                                .padding(vertical = 16.dp)
+                                                .padding(horizontal = imageHorizontalPadding().dp)
                                     ) {
-                                        DisableSelection {
-                                            Box() {
-                                                ArticleImage(
-                                                    data = video.imageUrl,
-                                                    shape = imageShape(),
-                                                    onClick = { onLinkClick(video.link) },
-                                                    contentDescription =
-                                                        stringResource(
-                                                            R.string.touch_to_play_video
-                                                        ),
-                                                    fillMaxWidth = true,
-                                                    contentPadding =
-                                                        PaddingValues(
-                                                            horizontal = imageHorizontalPadding().dp
-                                                        ),
-                                                )
-                                                Box(
-                                                    modifier =
-                                                        Modifier.align(Alignment.Center)
-                                                            .defaultMinSize(
-                                                                minWidth = 64.dp,
-                                                                minHeight = 64.dp,
-                                                            )
-                                                            .background(
-                                                                Color.Black.copy(alpha = .3f),
-                                                                shape = CircleShape,
-                                                            ),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.PlayArrow,
-                                                        contentDescription = null,
-                                                        modifier =
-                                                            Modifier.defaultMinSize(
-                                                                minWidth = 48.dp,
-                                                                minHeight = 48.dp,
-                                                            ),
-                                                        tint = Color.White,
-                                                    )
-                                                }
-                                            }
-                                        }
+                                        DisableSelection { EmbeddedVideoPlayer(video = embedded) }
                                     }
                                 }
                             }

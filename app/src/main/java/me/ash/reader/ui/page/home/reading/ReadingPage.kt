@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlinx.coroutines.launch
+import me.ash.reader.infrastructure.media.EmbeddedVideos
 import me.ash.reader.infrastructure.media.MediaSpec
 import me.ash.reader.R
 import me.ash.reader.infrastructure.android.TextToSpeechManager
@@ -271,6 +272,8 @@ fun ReadingPage(
                                                             imageUrl?.takeIf { it != url },
                                                     )
                                                 },
+                                            linkVideo =
+                                                remember(link) { EmbeddedVideos.parse(link) },
                                             isLoading = content is ReaderState.Loading,
                                             scrollState = scrollState,
                                             listState = listState,

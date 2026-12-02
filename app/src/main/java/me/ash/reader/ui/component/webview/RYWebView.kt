@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import me.ash.reader.infrastructure.media.EmbeddedVideos
 import me.ash.reader.infrastructure.preference.LocalOpenLink
 import me.ash.reader.infrastructure.preference.LocalOpenLinkSpecificBrowser
 import me.ash.reader.infrastructure.preference.LocalReadingBoldCharacters
@@ -95,6 +96,9 @@ fun RYWebView(
             "/android_res/font/google_sans_flex.ttf"
         } else null
 
+    // YouTube/Vimeo iframes are re-pointed at a player page served under the app's origin.
+    val webContent = remember(content) { EmbeddedVideos.rewriteIframes(content) }
+
     AndroidView(
         modifier = modifier,
         factory = { webView },
@@ -129,7 +133,7 @@ fun RYWebView(
                             selectionBgColor = selectionBgColor,
                         ),
                         url,
-                        content,
+                        webContent,
                         WebViewScript.get(boldCharacters.value),
                     ),
                     "text/HTML",

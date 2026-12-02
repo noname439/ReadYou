@@ -9,7 +9,9 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import me.ash.reader.infrastructure.media.EmbeddedVideos
 import me.ash.reader.ui.ext.isUrl
+import java.io.ByteArrayInputStream
 import java.io.DataInputStream
 import java.net.HttpURLConnection
 import java.net.URI
@@ -27,6 +29,16 @@ class WebViewClient(
         request: WebResourceRequest?,
     ): WebResourceResponse? {
         val url = request?.url?.toString()
+        // Embedded YouTube/Vimeo players are hosted on a small page served under the app's
+        // https origin (see EmbeddedVideos), which gives YouTube the Referer it requires.
+        if (url != null && url.startsWith(EmbeddedVideos.appOrigin)) {
+            val html = EmbeddedVideos.wrapperHtmlFor(url)
+            return WebResourceResponse(
+                "text/html",
+                "UTF-8",
+                ByteArrayInputStream((html ?: "").toByteArray(Charsets.UTF_8)),
+            )
+        }
         if (url != null && url.contains(INJECTION_TOKEN)) {
             try {
                 val assetPath = url.substring(
@@ -65,6 +77,9 @@ class WebViewClient(
 
     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
         if (null == request?.url) return false
+        // Let embedded players (iframes) navigate inside their frame; only open links that
+        // would replace the article itself.
+        if (!request.isForMainFrame) return false
         val url = request.url.toString()
         if (url.isNotEmpty()) onOpenLink(url)
         return true
