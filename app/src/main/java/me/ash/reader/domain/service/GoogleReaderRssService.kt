@@ -37,6 +37,7 @@ import me.ash.reader.domain.model.group.Group
 import me.ash.reader.domain.repository.ArticleDao
 import me.ash.reader.domain.repository.FeedDao
 import me.ash.reader.domain.repository.GroupDao
+import me.ash.reader.infrastructure.media.MediaTypes
 import me.ash.reader.infrastructure.android.NotificationHelper
 import me.ash.reader.infrastructure.di.DefaultDispatcher
 import me.ash.reader.infrastructure.di.IODispatcher
@@ -703,6 +704,11 @@ constructor(
                         predicate = { it.id?.isValidItemId() == true },
                         transform = {
                             val articleId = it.id!!.shortId
+                            val mediaEnclosure =
+                                it.enclosure?.firstOrNull { enclosure ->
+                                    !enclosure.href.isNullOrBlank() &&
+                                        MediaTypes.isPlayable(enclosure.type, enclosure.href)
+                                }
                             Article(
                                 id = accountId.spacerDollar(articleId),
                                 date =
@@ -731,6 +737,8 @@ constructor(
                                     updated?.let { Date(updated * 1000L) }
                                         ?: it.crawlTimeMsec?.let { Date(it.toLong()) }
                                         ?: currentDate,
+                                enclosureUrl = mediaEnclosure?.href,
+                                enclosureType = mediaEnclosure?.type?.takeIf { t -> t.isNotBlank() },
                             )
                         },
                     )

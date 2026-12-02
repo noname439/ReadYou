@@ -200,6 +200,11 @@
     <string name="tips_group_list_tonal_elevation">Tonal elevation for the group list is only available in the light theme</string>
     <string name="share">Share</string>
     <string name="touch_to_play_video">Tap to play a video</string>
+    <string name="media_play">Play</string>
+    <string name="media_pause">Pause</string>
+    <string name="media_rewind">Rewind 10 seconds</string>
+    <string name="media_forward">Forward 30 seconds</string>
+    <string name="media_playback_error">Couldn\'t play this media. The link may be broken or the format unsupported.</string>
     <string name="text">Text</string>
     <string name="font_size">Font size</string>
     <string name="letter_spacing">Letter spacing</string>

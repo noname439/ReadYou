@@ -18,6 +18,8 @@ object WebViewLayout {
     ) =
         WebView(context).apply {
             this.webViewClient = webViewClient
+            // Lets HTML5 <video> go fullscreen (the fullscreen button does nothing without it).
+            webChromeClient = FullscreenWebChromeClient(context)
             scrollBarSize = 0
             isHorizontalScrollBarEnabled = false
             isVerticalScrollBarEnabled = true

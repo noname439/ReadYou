@@ -177,6 +177,14 @@ object GoogleReaderDTO {
         val author: String? = null,
         val canonical: List<CanonicalItem>? = null,
         val alternate: List<CanonicalItem>? = null,
+        /** Podcast/video attachments; returned by FreshRSS, Miniflux, Inoreader and others. */
+        val enclosure: List<EnclosureItem>? = null,
+    )
+
+    data class EnclosureItem(
+        val href: String? = null,
+        val type: String? = null,
+        val length: String? = null,
     )
 
     data class Summary(

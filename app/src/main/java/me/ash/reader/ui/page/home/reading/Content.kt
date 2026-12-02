@@ -23,9 +23,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import java.util.Date
+import me.ash.reader.infrastructure.media.MediaSpec
 import me.ash.reader.infrastructure.preference.LocalReadingRenderer
 import me.ash.reader.infrastructure.preference.LocalReadingSubheadUpperCase
 import me.ash.reader.infrastructure.preference.ReadingRendererPreference
+import me.ash.reader.ui.component.media.MediaPlayerCard
 import me.ash.reader.ui.component.reader.LocalTextContentWidth
 import me.ash.reader.ui.component.reader.Reader
 import me.ash.reader.ui.component.scrollbar.drawVerticalScrollIndicator
@@ -43,6 +45,7 @@ fun Content(
     author: String? = null,
     link: String? = null,
     publishedDate: Date,
+    enclosure: MediaSpec? = null,
     scrollState: ScrollState,
     listState: LazyListState,
     isLoading: Boolean,
@@ -72,6 +75,25 @@ fun Content(
             }
         }
 
+    // Skip the separate player if the article body already embeds the same file
+    // (FreshRSS and some feeds put the enclosure into the HTML as an <audio>/<video> tag).
+    val enclosureCard: (@Composable () -> Unit)? =
+        enclosure
+            ?.takeIf { !content.contains(it.url) && !content.contains(it.url.replace("&", "&amp;")) }
+            ?.let { media ->
+                @Composable {
+                    DisableSelection {
+                        MediaPlayerCard(
+                            spec = media,
+                            modifier =
+                                Modifier.then(maxWidthModifier)
+                                    .padding(horizontal = 12.dp)
+                                    .padding(top = 8.dp, bottom = 16.dp),
+                        )
+                    }
+                }
+            }
+
     if (isLoading) {
         Column { LoadingIndicator(modifier = Modifier.size(56.dp)) }
     } else {
@@ -94,6 +116,8 @@ fun Content(
                             Spacer(modifier = Modifier.height(64.dp))
                             // padding
                             headline()
+
+                            enclosureCard?.invoke()
 
                             RYWebView(
                                 modifier = Modifier.fillMaxSize(),
@@ -123,6 +147,10 @@ fun Content(
                             // padding
                             Spacer(modifier = Modifier.height(contentPadding.calculateTopPadding()))
                             headline()
+                        }
+
+                        if (enclosureCard != null) {
+                            item { enclosureCard() }
                         }
 
                         Reader(

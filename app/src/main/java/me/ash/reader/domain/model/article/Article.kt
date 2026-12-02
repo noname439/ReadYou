@@ -49,6 +49,11 @@ data class Article(
     var isReadLater: Boolean = false,
     @ColumnInfo
     var updateAt: Date? = null,
+    /** Podcast/video attachment (RSS <enclosure> or Media RSS <media:content>). */
+    @ColumnInfo
+    var enclosureUrl: String? = null,
+    @ColumnInfo
+    var enclosureType: String? = null,
 ) {
 
     @Ignore

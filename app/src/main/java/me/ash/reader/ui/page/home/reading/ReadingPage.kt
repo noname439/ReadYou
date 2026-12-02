@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlinx.coroutines.launch
+import me.ash.reader.infrastructure.media.MediaSpec
 import me.ash.reader.R
 import me.ash.reader.infrastructure.android.TextToSpeechManager
 import me.ash.reader.infrastructure.preference.LocalPullToSwitchArticle
@@ -259,6 +260,17 @@ fun ReadingPage(
                                             author = author,
                                             link = link,
                                             publishedDate = publishedDate,
+                                            enclosure =
+                                                enclosureUrl?.let { url ->
+                                                    MediaSpec(
+                                                        url = url,
+                                                        mimeType = enclosureType,
+                                                        title = title,
+                                                        artist = feedName,
+                                                        artworkUrl =
+                                                            imageUrl?.takeIf { it != url },
+                                                    )
+                                                },
                                             isLoading = content is ReaderState.Loading,
                                             scrollState = scrollState,
                                             listState = listState,

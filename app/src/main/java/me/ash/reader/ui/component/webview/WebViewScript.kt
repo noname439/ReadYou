@@ -77,6 +77,17 @@ function setBold(enabled) {
 
 ${if (boldCharacters) "setBold(true);" else ""}
 
+// Built-in media: always show native controls, play inline, never autoplay, and only fetch
+// metadata until the user taps play (saves data on long podcast files).
+document.querySelectorAll("video, audio").forEach(function(media) {
+    media.setAttribute("controls", "");
+    media.setAttribute("playsinline", "");
+    media.removeAttribute("autoplay");
+    if (!media.getAttribute("preload") || media.getAttribute("preload") === "auto") {
+        media.setAttribute("preload", "metadata");
+    }
+});
+
 var images = document.querySelectorAll("img");
 
 images.forEach(function(img) {
