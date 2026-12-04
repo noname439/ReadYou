@@ -1,8 +1,8 @@
 status: success
-run: https://github.com/noname439/ReadYou/actions/runs/47279593580
-release: readyou-plus-6
+run: https://github.com/noname439/ReadYou/actions/runs/47294356752
+release: readyou-plus-7
 
-905:BUILD SUCCESSFUL in 8m 18s
+912:BUILD SUCCESSFUL in 6m 36s
 ----- tail -----
 w: file:///home/runner/work/ReadYou/ReadYou/app/src/main/java/me/ash/reader/ui/page/settings/troubleshooting/TroubleshootingViewModel.kt:37:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to property.
 - To opt in to applying to both value parameter and property, add '-Xannotation-default-target=param-property' to your compiler arguments.
@@ -36,8 +36,8 @@ See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
 > Task :app:processGithubReleaseJavaRes
 > Task :app:transformGithubReleaseClassesWithAsm
 > Task :app:mergeGithubReleaseGeneratedProguardFiles
-> Task :app:expandGithubReleaseArtProfileWildcards
 > Task :app:mergeGithubReleaseJavaResource
+> Task :app:expandGithubReleaseArtProfileWildcards
 > Task :app:generateGithubReleaseLintVitalReportModel
 
 > Task :app:minifyGithubReleaseWithR8
@@ -46,13 +46,13 @@ WARNING: R8: Library class android.content.res.XmlResourceParser implements prog
 > Task :app:lintVitalAnalyzeGithubRelease
 > Task :app:lintVitalReportGithubRelease
 > Task :app:lintVitalGithubRelease
-> Task :app:convertShrunkResourcesToBinaryGithubRelease
 > Task :app:compileGithubReleaseArtProfile
+> Task :app:convertShrunkResourcesToBinaryGithubRelease
 > Task :app:optimizeGithubReleaseResources
 > Task :app:packageGithubRelease
 > Task :app:createGithubReleaseApkListingFileRedirect
 > Task :app:assembleGithubRelease
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1796364800415.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1796371480281.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/ReadYou/ReadYou/build/reports/problems/problems-report.html
 
@@ -62,5 +62,5 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/8.13/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD SUCCESSFUL in 8m 18s
+BUILD SUCCESSFUL in 6m 36s
 60 actionable tasks: 60 executed
