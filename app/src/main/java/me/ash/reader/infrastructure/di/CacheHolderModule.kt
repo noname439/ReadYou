@@ -14,6 +14,7 @@ import me.ash.reader.domain.service.AccountService
 import me.ash.reader.infrastructure.preference.SettingsProvider
 import me.ash.reader.infrastructure.rss.ReaderCacheHelper
 import me.ash.reader.infrastructure.rss.RssHelper
+import me.ash.reader.infrastructure.sitelogin.SiteLoginRepository
 import javax.inject.Singleton
 
 @Module
@@ -40,9 +41,11 @@ object CacheHolderModule {
         @IODispatcher ioDispatcher: CoroutineDispatcher,
         rssHelper: RssHelper,
         accountService: AccountService,
+        siteLoginRepository: SiteLoginRepository,
     ): ReaderCacheHelper = ReaderCacheHelper(
         context = context, ioDispatcher = ioDispatcher,
         rssHelper = rssHelper,
         accountService = accountService,
+        siteLoginRepository = siteLoginRepository,
     )
 }

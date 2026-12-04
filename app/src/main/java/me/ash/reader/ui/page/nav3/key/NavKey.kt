@@ -52,6 +52,11 @@ sealed interface Route : NavKey {
 
     @Serializable data object ReadingPageVideo : Route
 
+    // Site logins
+    @Serializable data object SiteLogins : Route
+
+    @Serializable data class SiteLoginWeb(val domain: String) : Route
+
     // Interaction
     @Serializable data object Interaction : Route
 

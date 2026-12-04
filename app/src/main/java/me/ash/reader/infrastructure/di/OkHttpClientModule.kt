@@ -32,6 +32,9 @@ import me.ash.reader.BuildConfig
 import okhttp3.Cache
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import me.ash.reader.infrastructure.sitelogin.SiteLoginCacheInterceptor
+import me.ash.reader.infrastructure.sitelogin.SiteLoginCookieInterceptor
+import me.ash.reader.infrastructure.sitelogin.SiteLoginRepository
 import okhttp3.Response
 import okhttp3.internal.platform.Platform
 import java.io.File
@@ -58,11 +61,15 @@ object OkHttpClientModule {
     @Singleton
     fun provideOkHttpClient(
         @ApplicationContext context: Context,
+        siteLoginRepository: SiteLoginRepository,
     ): OkHttpClient = cachingHttpClient(
         context = context,
         cacheDirectory = context.cacheDir.resolve("http")
     ).newBuilder()
+        .addInterceptor(SiteLoginCacheInterceptor(siteLoginRepository))
         .addNetworkInterceptor(UserAgentInterceptor)
+        // After the User-Agent interceptor, so that logged-in sites get the WebView's User-Agent.
+        .addNetworkInterceptor(SiteLoginCookieInterceptor(siteLoginRepository))
         .build()
 }
 

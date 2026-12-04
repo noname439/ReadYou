@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import me.ash.reader.domain.model.article.Article
 import me.ash.reader.domain.service.AccountService
 import me.ash.reader.infrastructure.di.IODispatcher
+import me.ash.reader.infrastructure.sitelogin.SiteLoginRepository
 
 class ReaderCacheHelper
 @Inject
@@ -20,6 +21,7 @@ constructor(
     @IODispatcher private val ioDispatcher: CoroutineDispatcher,
     private val rssHelper: RssHelper,
     private val accountService: AccountService,
+    private val siteLoginRepository: SiteLoginRepository,
 ) {
     private val cacheDir = context.cacheDir.resolve("readability")
     private val md = MessageDigest.getInstance("SHA-256")
@@ -62,6 +64,7 @@ constructor(
 
     private suspend fun fetchFullContentInternal(article: Article): Result<String> {
         return withContext(ioDispatcher) {
+            siteLoginRepository.noticeIfExpired(article.link)
             runCatching {
                 val fullContent = rssHelper.parseFullContent(article.link, article.title)
                 if (fullContent.isNotBlank()) {
