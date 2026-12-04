@@ -18,7 +18,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlin.math.roundToInt
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.merge
 import me.ash.reader.R
 import me.ash.reader.infrastructure.media.MediaPlayback
 import me.ash.reader.ui.component.media.PictureInPicture
@@ -202,15 +202,14 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         lifecycleScope.launch {
-            combine(
+            merge(
                     MediaPlayback.state,
                     PictureInPicture.activeEmbed,
                     PictureInPicture.embedPlaying,
                     PictureInPicture.webFullscreen,
+                    PictureInPicture.articleMediaPlaying,
                     PictureInPicture.isInPip,
-                ) { _, _, _, _, _ ->
-                    Unit
-                }
+                )
                 .collect { updatePictureInPictureParams() }
         }
     }

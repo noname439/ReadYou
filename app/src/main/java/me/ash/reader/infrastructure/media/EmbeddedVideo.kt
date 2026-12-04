@@ -56,7 +56,11 @@ data class EmbeddedVideo(
                     key?.let { params += "h=$it" }
                     "https://player.vimeo.com/video/$id"
                 }
-                Provider.Dailymotion -> "https://www.dailymotion.com/embed/video/$id"
+                Provider.Dailymotion -> {
+                    // Makes the player post play/pause events to the wrapper page.
+                    params += "api=postMessage"
+                    "https://www.dailymotion.com/embed/video/$id"
+                }
             }
         if (autoplay) params += "autoplay=1"
         return if (params.isEmpty()) base else base + "?" + params.joinToString("&")
@@ -192,16 +196,35 @@ object EmbeddedVideos {
                     post({ event: 'command', func: func, args: [], id: 1, channel: 'widget' });
                 }
             };
+            function report(state) { if (window.RYEmbed) window.RYEmbed.onState(state); }
             window.addEventListener('message', function(event) {
                 if (event.data === 'ry-pause') { window.ryCommand('pauseVideo'); return; }
                 if (event.source !== frame.contentWindow) return;
                 var data = event.data;
+                // Dailymotion (api=postMessage): "event=play&id=..." query strings.
+                if (typeof data === 'string' && data.indexOf('event=') !== -1 && data.charAt(0) !== '{') {
+                    var m = /(?:^|&)event=([a-z_]+)/.exec(data);
+                    if (m) {
+                        if (m[1] === 'playing' || m[1] === 'play') report(1);
+                        else if (m[1] === 'pause' || m[1] === 'end' || m[1] === 'video_end') report(2);
+                    }
+                    return;
+                }
                 try { if (typeof data === 'string') data = JSON.parse(data); } catch (e) { return; }
                 if (!data) return;
+                // Vimeo: subscribe once ready, then play/pause/ended events.
+                if (data.event === 'ready' && frame.src.indexOf('vimeo.com') !== -1) {
+                    ['play', 'playing', 'pause', 'ended'].forEach(function(name) {
+                        post({ method: 'addEventListener', value: name });
+                    });
+                    return;
+                }
+                if (data.event === 'play' || data.event === 'playing') { report(1); return; }
+                if (data.event === 'pause' || data.event === 'ended' || data.event === 'finish') { report(2); return; }
                 var state = null;
                 if (data.event === 'onStateChange' && typeof data.info === 'number') state = data.info;
                 if (data.event === 'infoDelivery' && data.info && typeof data.info.playerState === 'number') state = data.info.playerState;
-                if (state !== null && window.RYEmbed) window.RYEmbed.onState(state);
+                if (state !== null) report(state);
             });
             frame.addEventListener('load', function() {
                 var tries = 0;

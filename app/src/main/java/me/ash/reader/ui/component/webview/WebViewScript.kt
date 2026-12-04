@@ -88,6 +88,22 @@ document.querySelectorAll("video, audio").forEach(function(media) {
     }
 });
 
+// Tell the app whether a <video> is playing (picture-in-picture only while one plays).
+(function() {
+    function anyVideoPlaying() {
+        return Array.prototype.some.call(document.querySelectorAll('video'), function(v) {
+            return !v.paused && !v.ended;
+        });
+    }
+    function update(event) {
+        if (!event.target || event.target.tagName !== 'VIDEO' || !window.RYEmbed) return;
+        window.RYEmbed.onState(anyVideoPlaying() ? 1 : 2);
+    }
+    ['play', 'playing', 'pause', 'ended'].forEach(function(name) {
+        document.addEventListener(name, update, true);
+    });
+})();
+
 var images = document.querySelectorAll("img");
 
 images.forEach(function(img) {

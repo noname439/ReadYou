@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import me.ash.reader.infrastructure.media.EmbeddedVideos
+import me.ash.reader.ui.component.media.PictureInPicture
 import me.ash.reader.infrastructure.preference.LocalOpenLink
 import me.ash.reader.infrastructure.preference.LocalOpenLinkSpecificBrowser
 import me.ash.reader.infrastructure.preference.LocalReadingBoldCharacters
@@ -117,6 +118,9 @@ fun RYWebView(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+
+    // A new article (or leaving it) means nothing from the old page is playing any more.
+    DisposableEffect(content) { onDispose { PictureInPicture.setArticleMediaPlaying(false) } }
 
     AndroidView(
         modifier = modifier,

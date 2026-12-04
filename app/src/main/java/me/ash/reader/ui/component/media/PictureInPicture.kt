@@ -104,12 +104,23 @@ object PictureInPicture {
         _webFullscreen.value = value
     }
 
+    /** A video in the article's own WebView (HTML5 video or a YouTube iframe) is playing. */
+    private val _articleMediaPlaying = MutableStateFlow(false)
+    val articleMediaPlaying: StateFlow<Boolean> = _articleMediaPlaying.asStateFlow()
+
+    fun setArticleMediaPlaying(value: Boolean) {
+        _articleMediaPlaying.value = value
+    }
+
+    /** Player state from a web player's JS bridge: YouTube codes, 1 = playing, 3 = buffering. */
+    fun isPlayingState(state: Int): Boolean = state == 1 || state == 3
+
     /** Starts [video] in the shared embedded player, replacing any other embedded video. */
     fun activateEmbed(video: EmbeddedVideo) {
         if (_activeEmbed.value == video && embedWebView != null) return
         releaseEmbed()
-        // Providers without a state API are assumed to be playing once started.
-        _embedPlaying.value = video.provider != EmbeddedVideo.Provider.YouTube
+        // Not "playing" until the player itself reports it (play/pause events).
+        _embedPlaying.value = false
         _activeEmbed.value = video
     }
 
@@ -157,26 +168,25 @@ object PictureInPicture {
     /** Pauses the embedded player (app going to the background: YouTube must not play there). */
     fun pauseEmbed() {
         embedWebView?.evaluateJavascript("window.ryCommand && window.ryCommand('pauseVideo');", null)
-        if (_activeEmbed.value?.provider != EmbeddedVideo.Provider.YouTube) {
-            _embedPlaying.value = false
-        }
+        // Article players (YouTube iframes, HTML5 video) are paused by the article WebView.
+        _embedPlaying.value = false
+        _articleMediaPlaying.value = false
     }
 
     fun toggleEmbed() {
         val command = if (_embedPlaying.value) "pauseVideo" else "playVideo"
         embedWebView?.evaluateJavascript("window.ryCommand && window.ryCommand('$command');", null)
-        if (_activeEmbed.value?.provider != EmbeddedVideo.Provider.YouTube) {
-            _embedPlaying.value = !_embedPlaying.value
-        }
     }
 
     /** What the PiP window would show right now, or null if nothing is worth showing. */
     fun currentSource(): Source? {
         val playback = MediaPlayback.state.value
         return when {
-            playback.isVideo && playback.isPlaying -> Source.NativeVideo
-            _webFullscreen.value -> Source.WebFullscreen
+            // Only something that is actually playing, with a picture to show.
+            playback.isVideo && playback.isPlaying && playback.videoAspectRatio > 0f ->
+                Source.NativeVideo
             _activeEmbed.value != null && _embedPlaying.value -> Source.Embedded
+            _webFullscreen.value && _articleMediaPlaying.value -> Source.WebFullscreen
             else -> null
         }
     }
@@ -221,7 +231,7 @@ object PictureInPicture {
                     @JavascriptInterface
                     fun onState(state: Int) {
                         // YouTube: 1 = playing, 3 = buffering.
-                        mainHandler.post { _embedPlaying.value = state == 1 || state == 3 }
+                        mainHandler.post { _embedPlaying.value = isPlayingState(state) }
                     }
                 },
                 "RYEmbed",
