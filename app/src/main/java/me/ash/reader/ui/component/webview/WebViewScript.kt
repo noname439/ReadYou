@@ -77,6 +77,33 @@ function setBold(enabled) {
 
 ${if (boldCharacters) "setBold(true);" else ""}
 
+// Built-in media: always show native controls, play inline, never autoplay, and only fetch
+// metadata until the user taps play (saves data on long podcast files).
+document.querySelectorAll("video, audio").forEach(function(media) {
+    media.setAttribute("controls", "");
+    media.setAttribute("playsinline", "");
+    media.removeAttribute("autoplay");
+    if (!media.getAttribute("preload") || media.getAttribute("preload") === "auto") {
+        media.setAttribute("preload", "metadata");
+    }
+});
+
+// Tell the app whether a <video> is playing (picture-in-picture only while one plays).
+(function() {
+    function anyVideoPlaying() {
+        return Array.prototype.some.call(document.querySelectorAll('video'), function(v) {
+            return !v.paused && !v.ended;
+        });
+    }
+    function update(event) {
+        if (!event.target || event.target.tagName !== 'VIDEO' || !window.RYEmbed) return;
+        window.RYEmbed.onState(anyVideoPlaying() ? 1 : 2);
+    }
+    ['play', 'playing', 'pause', 'ended'].forEach(function(name) {
+        document.addEventListener(name, update, true);
+    });
+})();
+
 var images = document.querySelectorAll("img");
 
 images.forEach(function(img) {

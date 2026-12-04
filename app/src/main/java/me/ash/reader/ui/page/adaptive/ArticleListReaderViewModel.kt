@@ -308,6 +308,9 @@ constructor(
                             author = article.author,
                             link = article.link,
                             publishedDate = article.date,
+                            enclosureUrl = article.enclosureUrl,
+                            enclosureType = article.enclosureType,
+                            imageUrl = article.img,
                         )
                         .prefetchArticleId()
                         .renderContent(this)
@@ -461,6 +464,9 @@ data class ReaderState(
     val author: String? = null,
     val link: String? = null,
     val publishedDate: Date = Date(0L),
+    val enclosureUrl: String? = null,
+    val enclosureType: String? = null,
+    val imageUrl: String? = null,
     val content: ContentState = Loading,
     val listIndex: Int? = null,
     val nextArticle: PrefetchResult? = null,

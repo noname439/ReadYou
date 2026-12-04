@@ -5,7 +5,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -13,6 +17,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import me.ash.reader.infrastructure.media.EmbeddedVideos
+import me.ash.reader.ui.component.media.PictureInPicture
 import me.ash.reader.infrastructure.preference.LocalOpenLink
 import me.ash.reader.infrastructure.preference.LocalOpenLinkSpecificBrowser
 import me.ash.reader.infrastructure.preference.LocalReadingBoldCharacters
@@ -95,6 +101,27 @@ fun RYWebView(
             "/android_res/font/google_sans_flex.ttf"
         } else null
 
+    // YouTube/Vimeo iframes are re-pointed at a player page served under the app's origin.
+    val webContent = remember(content) { EmbeddedVideos.rewriteIframes(content) }
+
+    // Embedded YouTube players must not keep playing when the app is not on screen
+    // (picture-in-picture does not stop the Activity, so it is unaffected).
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, webView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                // Only the embedded web players; article <audio> keeps playing in the background.
+                Lifecycle.Event.ON_STOP -> webView.evaluateJavascript(PauseEmbedsScript, null)
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // A new article (or leaving it) means nothing from the old page is playing any more.
+    DisposableEffect(content) { onDispose { PictureInPicture.setArticleMediaPlaying(false) } }
+
     AndroidView(
         modifier = modifier,
         factory = { webView },
@@ -129,7 +156,7 @@ fun RYWebView(
                             selectionBgColor = selectionBgColor,
                         ),
                         url,
-                        content,
+                        webContent,
                         WebViewScript.get(boldCharacters.value),
                     ),
                     "text/HTML",
@@ -140,3 +167,7 @@ fun RYWebView(
         },
     )
 }
+
+private const val PauseEmbedsScript =
+    "document.querySelectorAll('iframe.ry-video').forEach(function(f) {" +
+        " try { f.contentWindow.postMessage('ry-pause', '*'); } catch (e) {} });"

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Distinguishes this personal build from the official Read You on the home screen. -->
+    <string name="read_you" translatable="false">Read You+</string>
+</resources>

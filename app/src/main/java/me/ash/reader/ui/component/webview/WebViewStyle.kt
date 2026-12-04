@@ -177,6 +177,30 @@ img {
      height: auto !important;
 }
 
+/* Media */
+video {
+    display: block;
+    width: calc(100% + 2 * var(--text-margin) - 2 * var(--img-margin)) !important;
+    height: auto !important;
+    background: #000;
+}
+
+iframe.ry-video {
+    display: block;
+    width: calc(100% + 2 * var(--text-margin) - 2 * var(--img-margin)) !important;
+    max-width: calc(100% + 2 * var(--text-margin) - 2 * var(--img-margin)) !important;
+    aspect-ratio: 16 / 9;
+    height: auto !important;
+    border: 0;
+    background: #000;
+}
+
+audio {
+    display: block;
+    width: 100% !important;
+    margin: 1em 0 !important;
+}
+
 img::after {
     width: 100px !important;
 }

@@ -200,6 +200,13 @@
     <string name="tips_group_list_tonal_elevation">Tonal elevation for the group list is only available in the light theme</string>
     <string name="share">Share</string>
     <string name="touch_to_play_video">Tap to play a video</string>
+    <string name="media_play">Play</string>
+    <string name="media_pause">Pause</string>
+    <string name="media_rewind">Rewind 10 seconds</string>
+    <string name="media_forward">Forward 30 seconds</string>
+    <string name="media_rewind_short">Rewind</string>
+    <string name="media_forward_short">Forward</string>
+    <string name="media_playback_error">Couldn\'t play this media. The link may be broken or the format unsupported.</string>
     <string name="text">Text</string>
     <string name="font_size">Font size</string>
     <string name="letter_spacing">Letter spacing</string>
@@ -386,4 +393,21 @@
     <string name="parse_full_content_desc">Fetch full articles from webpages</string>
     <string name="enable">Enable</string>
     <string name="disable">Disable</string>
+    <string name="site_logins">Site logins</string>
+    <string name="site_logins_desc">Log in once to paywalled sites for full articles</string>
+    <string name="site_logins_info">Log in to a site once here, the same way you would in its own app. Read You+ keeps the site\'s login session (never your password) and uses it when fetching full articles from that site. Turn on \"Parse full content\" for those feeds. If the site signs you out, the site shows \"Session expired\" here and you can log in again.</string>
+    <string name="site_logins_empty">No sites yet. Tap Add site to log in to one.</string>
+    <string name="site_login_add">Add site</string>
+    <string name="site_login_other">Other site…</string>
+    <string name="site_login_other_hint">Site address, such as economist.com</string>
+    <string name="site_login_invalid">Enter a site address such as economist.com</string>
+    <string name="site_login_logged_in">Logged in · %1$s</string>
+    <string name="site_login_expired">Session expired · tap to log in again</string>
+    <string name="site_login_not_logged_in">Not logged in · tap to log in</string>
+    <string name="site_login_remove">Log out and remove</string>
+    <string name="site_login_remove_confirm">Log out of %1$s in Read You+ and remove it from the list?</string>
+    <string name="site_login_page_hint">Log in to %1$s, then tap Done.</string>
+    <string name="site_login_done_failed">No login found for %1$s yet. Log in on the page, then tap Done.</string>
+    <string name="site_login_saved">Logged in to %1$s</string>
+    <string name="site_login_expired_toast">Your %1$s login has expired. Log in again in Settings → Site logins.</string>
 </resources>

@@ -1,0 +1,62 @@
+name: "Read You+ build"
+on:
+  push:
+    # claude/** branches build test APKs of features before they join Read You+.
+    branches: [media-playback, "claude/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK
+        run: |
+          set -o pipefail
+          ./gradlew assembleGithubRelease --stacktrace 2>&1 | tee build.log
+
+      - name: Publish APK as a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name == 'media-playback' && 'readyou-plus' || 'readyou-plus-test' }}-${{ github.run_number }}
+          name: ${{ github.ref_name == 'media-playback' && 'Read You+ build' || format('Read You+ test build ({0})', github.ref_name) }} ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          files: app/build/outputs/apk/github/release/*.apk
+
+      - name: Record result
+        if: always()
+        run: |
+          {
+            echo "status: ${{ job.status }}"
+            echo "run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "release: readyou-plus-${{ github.run_number }}"
+            echo
+            if [ -f build.log ]; then
+              grep -nE "^e: |error:|What went wrong|FAILURE|BUILD SUCCESSFUL|BUILD FAILED" build.log | head -80
+              echo "----- tail -----"
+              tail -60 build.log
+            else
+              echo "(no build log: setup failed before the build started)"
+            fi
+          } > .github/build-status.txt
+          git add .github/build-status.txt
+          git commit -m "Build status: ${{ job.status }} [skip ci]" || true
+          git pull --rebase -q || true
+          git push || true

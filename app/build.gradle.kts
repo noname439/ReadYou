@@ -64,6 +64,9 @@ android {
         create("github") {
             isDefault = true
             dimension = "channel"
+            // Personal build with built-in media player: installs alongside the official app
+            // (different package name) instead of replacing it.
+            applicationIdSuffix = ".media"
         }
         create("fdroid") { dimension = "channel" }
         create("googlePlay") {
@@ -172,6 +175,12 @@ dependencies {
     implementation(libs.room.common)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
+
+    // Media3 (built-in audio/video player)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.session)
+    implementation(libs.media3.ui)
     implementation(libs.paging.common.ktx)
     implementation(libs.paging.runtime.ktx)
     implementation(libs.paging.compose)

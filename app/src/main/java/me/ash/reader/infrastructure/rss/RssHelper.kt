@@ -22,6 +22,7 @@ import me.ash.reader.domain.model.feed.Feed
 import me.ash.reader.domain.repository.FeedDao
 import me.ash.reader.infrastructure.di.IODispatcher
 import me.ash.reader.infrastructure.html.Readability
+import me.ash.reader.infrastructure.media.MediaTypes
 import me.ash.reader.ui.ext.currentAccountId
 import me.ash.reader.ui.ext.decodeHTML
 import me.ash.reader.ui.ext.extractDomain
@@ -231,13 +232,52 @@ constructor(
             img = findThumbnail(syndEntry) ?: findThumbnail(content ?: desc),
             link = syndEntry.link ?: "",
             updateAt = preDate,
-        )
+        ).also { article ->
+            findMediaEnclosure(syndEntry)?.let { (url, type) ->
+                article.enclosureUrl = url
+                article.enclosureType = type
+            }
+        }
+    }
+
+    /**
+     * Finds the first playable audio/video attachment of an entry, looking at RSS `<enclosure>`
+     * first and then at Media RSS `<media:content>` (including inside `<media:group>`).
+     */
+    fun findMediaEnclosure(syndEntry: SyndEntry): Pair<String, String?>? {
+        syndEntry.enclosures
+            ?.firstOrNull { !it.url.isNullOrBlank() && MediaTypes.isPlayable(it.type, it.url) }
+            ?.let {
+                return it.url to it.type?.takeIf { type -> type.isNotBlank() }
+            }
+
+        val mediaModule = syndEntry.getModule(MediaModule.URI) as? MediaEntryModule ?: return null
+        val contents =
+            mediaModule.mediaContents.toList() +
+                mediaModule.mediaGroups.flatMap { group -> group.contents.toList() }
+        for (content in contents) {
+            val url = (content.reference as? UrlReference)?.url?.toString() ?: continue
+            val type =
+                content.type?.takeIf { it.isNotBlank() }
+                    ?: content.medium?.let { medium ->
+                        when (medium) {
+                            "audio" -> "audio/*"
+                            "video" -> "video/*"
+                            else -> null
+                        }
+                    }
+            if (MediaTypes.isPlayable(type, url)) return url to type
+        }
+        return null
     }
 
     fun findThumbnail(syndEntry: SyndEntry): String? {
-        if (syndEntry.enclosures?.firstOrNull()?.url != null) {
-            return syndEntry.enclosures.first().url
-        }
+        // Podcast enclosures are audio/video files, not pictures: only use image enclosures.
+        syndEntry.enclosures
+            ?.firstOrNull { !it.url.isNullOrBlank() && MediaTypes.isImage(it.type, it.url) }
+            ?.let {
+                return it.url
+            }
 
         val mediaModule = syndEntry.getModule(MediaModule.URI) as? MediaEntryModule
         if (mediaModule != null) {

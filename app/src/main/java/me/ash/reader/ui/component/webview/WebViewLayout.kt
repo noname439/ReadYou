@@ -1,5 +1,9 @@
 package me.ash.reader.ui.component.webview
 
+import android.os.Handler
+import android.os.Looper
+import me.ash.reader.ui.component.media.PictureInPicture
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
@@ -18,6 +22,8 @@ object WebViewLayout {
     ) =
         WebView(context).apply {
             this.webViewClient = webViewClient
+            // Lets HTML5 <video> go fullscreen (the fullscreen button does nothing without it).
+            webChromeClient = FullscreenWebChromeClient(context)
             scrollBarSize = 0
             isHorizontalScrollBarEnabled = false
             isVerticalScrollBarEnabled = true
@@ -52,6 +58,21 @@ object WebViewLayout {
                     },
                     JavaScriptInterface.NAME,
                 )
+                // Play/pause state of videos in the article (HTML5 <video> and the YouTube /
+                // Vimeo player pages), so picture-in-picture only starts while one plays.
+                addJavascriptInterface(
+                    object {
+                        @JavascriptInterface
+                        fun onState(state: Int) {
+                            mainHandler.post {
+                                PictureInPicture.setArticleMediaPlaying(
+                                    PictureInPicture.isPlayingState(state)
+                                )
+                            }
+                        }
+                    },
+                    "RYEmbed",
+                )
                 setSupportZoom(false)
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                     isAlgorithmicDarkeningAllowed = true
@@ -59,3 +80,5 @@ object WebViewLayout {
             }
         }
 }
+
+private val mainHandler = Handler(Looper.getMainLooper())

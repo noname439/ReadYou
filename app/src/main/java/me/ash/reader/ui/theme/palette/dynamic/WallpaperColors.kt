@@ -44,17 +44,25 @@ fun extractTonalPalettesFromUserWallpaper(): List<TonalPalettes> {
     )
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1 && !LocalView.current.isInEditMode) {
-        val colors = WallpaperManager.getInstance(LocalContext.current)
-            .getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+        // The device's own Material You palette (on Samsung: Settings > Wallpaper and style >
+        // Color palette). Always available on Android 12+, even when the wallpaper colours
+        // below are not: One UI often returns no WallpaperColors to third-party apps.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            preset.add(context.getSystemTonalPalettes())
+        }
+
+        val wallpaperManager = WallpaperManager.getInstance(context)
+        val colors =
+            runCatching { wallpaperManager.getWallpaperColors(WallpaperManager.FLAG_SYSTEM) }
+                .getOrNull()
+                ?: runCatching { wallpaperManager.getWallpaperColors(WallpaperManager.FLAG_LOCK) }
+                    .getOrNull()
         val primary = colors?.primaryColor?.toArgb()
         val secondary = colors?.secondaryColor?.toArgb()
         val tertiary = colors?.tertiaryColor?.toArgb()
-        if (primary != null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                preset.add(context.getSystemTonalPalettes())
-            } else {
-                preset.add(Color(primary).toTonalPalettes())
-            }
+        // On Android 12+ the system palette above already stands for the primary colour.
+        if (primary != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            preset.add(Color(primary).toTonalPalettes())
         }
         if (secondary != null) preset.add(Color(secondary).toTonalPalettes())
         if (tertiary != null) preset.add(Color(tertiary).toTonalPalettes())

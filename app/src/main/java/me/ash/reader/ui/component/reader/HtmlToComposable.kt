@@ -52,6 +52,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import java.io.InputStream
 import me.ash.reader.R
+import me.ash.reader.infrastructure.media.EmbeddedVideos
+import me.ash.reader.infrastructure.media.MediaSpec
+import me.ash.reader.infrastructure.media.MediaTypes
+import me.ash.reader.ui.component.media.EmbeddedVideoPlayer
+import me.ash.reader.ui.component.media.MediaPlayerCard
 import me.ash.reader.infrastructure.preference.LocalReadingImageMaximize
 import me.ash.reader.ui.ext.requiresBidi
 import me.ash.reader.ui.theme.applyTextDirection
@@ -629,67 +634,56 @@ private fun TextComposer.appendTextChildren(
                     }
 
                     "iframe" -> {
-                        val video: Video? = getVideo(element.attr("abs:src"))
+                        val embedded =
+                            EmbeddedVideos.parse(element.attr("abs:src").ifBlank { element.attr("src") })
 
-                        if (video != null) {
+                        if (embedded != null) {
                             appendImage(onLinkClick = onLinkClick) {
                                 lazyListScope.item {
                                     val contentWidth = LocalImageContentWidth.current
                                     Column(
                                         modifier =
                                             Modifier.width(contentWidth)
-                                                .padding(vertical = 32.dp)
+                                                .padding(vertical = 16.dp)
+                                                .padding(horizontal = imageHorizontalPadding().dp)
                                     ) {
-                                        DisableSelection {
-                                            Box() {
-                                                ArticleImage(
-                                                    data = video.imageUrl,
-                                                    shape = imageShape(),
-                                                    onClick = { onLinkClick(video.link) },
-                                                    contentDescription =
-                                                        stringResource(
-                                                            R.string.touch_to_play_video
-                                                        ),
-                                                    fillMaxWidth = true,
-                                                    contentPadding =
-                                                        PaddingValues(
-                                                            horizontal = imageHorizontalPadding().dp
-                                                        ),
-                                                )
-                                                Box(
-                                                    modifier =
-                                                        Modifier.align(Alignment.Center)
-                                                            .defaultMinSize(
-                                                                minWidth = 64.dp,
-                                                                minHeight = 64.dp,
-                                                            )
-                                                            .background(
-                                                                Color.Black.copy(alpha = .3f),
-                                                                shape = CircleShape,
-                                                            ),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.PlayArrow,
-                                                        contentDescription = null,
-                                                        modifier =
-                                                            Modifier.defaultMinSize(
-                                                                minWidth = 48.dp,
-                                                                minHeight = 48.dp,
-                                                            ),
-                                                        tint = Color.White,
-                                                    )
-                                                }
-                                            }
-                                        }
+                                        DisableSelection { EmbeddedVideoPlayer(video = embedded) }
                                     }
                                 }
                             }
                         }
                     }
 
-                    "video" -> {
-                        // not implemented yet. remember to disable selection
+                    "video",
+                    "audio" -> {
+                        val media = element.toMediaSpec()
+                        if (media != null) {
+                            appendImage(onLinkClick = onLinkClick) {
+                                lazyListScope.item {
+                                    val contentWidth = LocalImageContentWidth.current
+                                    Column(
+                                        modifier =
+                                            Modifier.width(contentWidth)
+                                                .padding(vertical = 16.dp)
+                                                .padding(horizontal = imageHorizontalPadding().dp)
+                                    ) {
+                                        DisableSelection { MediaPlayerCard(spec = media) }
+                                    }
+                                }
+                            }
+                        } else {
+                            // No playable source: show the fallback content (usually a link).
+                            appendTextChildren(
+                                nodes = element.childNodes(),
+                                preFormatted = preFormatted,
+                                subheadUpperCase = subheadUpperCase,
+                                lazyListScope = lazyListScope,
+                                imagePlaceholder = imagePlaceholder,
+                                onImageClick = onImageClick,
+                                onLinkClick = onLinkClick,
+                                baseUrl = baseUrl,
+                            )
+                        }
                     }
 
                     else -> {
@@ -710,6 +704,31 @@ private fun TextComposer.appendTextChildren(
 
         node = node.nextSibling()
     }
+}
+
+/** Builds a [MediaSpec] from an `<audio>`/`<video>` element (its `src` or first `<source>`). */
+private fun Element.toMediaSpec(): MediaSpec? {
+    val isVideoTag = tagName() == "video"
+    val ownSrc = attr("abs:src").takeIf { it.isNotBlank() }
+    val source =
+        children().firstOrNull { child ->
+            child.tagName() == "source" && child.attr("abs:src").isNotBlank()
+        }
+    val url = ownSrc ?: source?.attr("abs:src") ?: return null
+    val declaredType = (if (ownSrc != null) attr("type") else source?.attr("type"))?.takeIf {
+        it.isNotBlank()
+    }
+    val type =
+        declaredType
+            ?: if (isVideoTag && !MediaTypes.isAudio(null, url)) "video/*"
+            else if (!isVideoTag && !MediaTypes.isVideo(null, url)) "audio/*"
+            else null
+    return MediaSpec(
+        url = url,
+        mimeType = type,
+        title = attr("title").takeIf { it.isNotBlank() },
+        artworkUrl = attr("abs:poster").takeIf { it.isNotBlank() },
+    )
 }
 
 private fun String.asFontFamily(): FontFamily? =
