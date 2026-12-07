@@ -12,11 +12,13 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import me.ash.reader.infrastructure.html.XPosts
 import me.ash.reader.infrastructure.media.EmbeddedVideos
 import me.ash.reader.ui.component.media.PictureInPicture
 import me.ash.reader.infrastructure.preference.LocalOpenLink
@@ -102,7 +104,12 @@ fun RYWebView(
         } else null
 
     // YouTube/Vimeo iframes are re-pointed at a player page served under the app's origin.
-    val webContent = remember(content) { EmbeddedVideos.rewriteIframes(content) }
+    // Posts from X become a card that turns into the real embed once X's widget has loaded.
+    val darkBackground = Color(backgroundColor).luminance() < 0.5f
+    val webContent =
+        remember(content, darkBackground) {
+            XPosts.rewriteForWebView(EmbeddedVideos.rewriteIframes(content), darkBackground)
+        }
 
     // Embedded YouTube players must not keep playing when the app is not on screen
     // (picture-in-picture does not stop the Activity, so it is unaffected).
