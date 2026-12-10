@@ -1,40 +1,50 @@
 package me.ash.reader.ui.component.webview
 
 /**
- * Photo stacks in the WebView reader: two or more photos in a row (no text between them) become one
- * swipeable stack of cards, the next and previous photos peeking out behind the current one, so a
- * run of photos takes the height of one. Tapping the front photo opens it as before.
+ * Photo strips in the WebView reader: two or more photos in a row (no text between them) become one
+ * horizontally scrolling strip, so a run of photos takes the height of one. Scrolling is the
+ * WebView's own, snapping to each photo. Tapping a photo opens it as before. Photos are never
+ * hidden: the folded 图片 block of an earlier test build is unwrapped.
  */
 object WebViewGallery {
 
     const val STYLE: String = """
-/* Photo stacks (see WebViewGallery) */
+/* Photo strips (see WebViewGallery) */
 .ry-gallery {
     position: relative;
+    margin: 1em calc(0px - var(--text-margin)) !important;
+}
+.ry-gallery .ry-strip {
+    display: flex;
+    gap: 8px;
     height: min(72vw, 360px);
-    margin: 1em calc(0px - var(--text-margin) + var(--img-margin)) !important;
-    overflow: hidden;
-    touch-action: pan-y;
-    user-select: none;
-    -webkit-user-select: none;
+    padding: 0 var(--text-margin);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 var(--text-margin);
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+.ry-gallery .ry-strip::-webkit-scrollbar {
+    display: none;
 }
 .ry-gallery .ry-slide {
-    position: absolute;
-    top: 3%;
-    bottom: 3%;
-    left: 15%;
-    right: 15%;
-    border-radius: 14px;
+    position: relative;
+    flex: 0 0 auto;
+    height: 100%;
+    max-width: 85%;
+    scroll-snap-align: center;
+    border-radius: 12px;
     overflow: hidden;
-    background: rgba(127, 127, 127, 0.15);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-    will-change: transform;
+    background: rgba(127, 127, 127, 0.12);
 }
 .ry-gallery .ry-slide img {
     display: block;
-    width: 100% !important;
+    width: auto !important;
+    min-width: 40vw;
     height: 100% !important;
-    max-width: none !important;
+    max-width: 100% !important;
     margin: 0 !important;
     border: 0 !important;
     border-radius: 0 !important;
@@ -53,9 +63,9 @@ object WebViewGallery {
 }
 .ry-gallery .ry-counter {
     position: absolute;
-    top: 6%;
-    right: 17%;
-    z-index: 1000;
+    top: 8px;
+    right: calc(var(--text-margin) + 8px);
+    z-index: 2;
     padding: 1px 8px;
     border-radius: 10px;
     color: #fff !important;
@@ -67,10 +77,19 @@ object WebViewGallery {
 """
 
     const val SCRIPT: String = """
-// Photo stacks: two or more photos in a row become one swipeable stack of cards, with the
-// neighbouring photos peeking out behind the current one, so they take little vertical space.
+// Photo strips: two or more photos in a row become one horizontally scrolling strip, so they take
+// the height of one photo. Scrolling is the WebView's own, with snapping to each photo.
 (function() {
     var article = document.querySelector('article') || document.body;
+
+    // Zhihu items fetched by an earlier test build folded their photos into a <details> block.
+    // Photos are never hidden: show them as plain photos.
+    Array.prototype.slice.call(article.querySelectorAll('details.zhihu-photos')).forEach(function(d) {
+        var summary = d.querySelector('summary');
+        if (summary) d.removeChild(summary);
+        while (d.firstChild) d.parentNode.insertBefore(d.firstChild, d);
+        d.parentNode.removeChild(d);
+    });
     var BLOCK_TAGS = ['P', 'FIGURE', 'A', 'DIV', 'SPAN', 'PICTURE', 'CENTER'];
 
     function isSmall(img) {
@@ -137,6 +156,9 @@ object WebViewGallery {
         var first = run.blocks[0].node;
         var gallery = document.createElement('div');
         gallery.className = 'ry-gallery';
+        var strip = document.createElement('div');
+        strip.className = 'ry-strip';
+        gallery.appendChild(strip);
         first.parentNode.insertBefore(gallery, first);
         run.blocks.forEach(function(block) {
             var slide = document.createElement('div');
@@ -150,11 +172,11 @@ object WebViewGallery {
                 label.textContent = cap.textContent.trim();
                 slide.appendChild(label);
             }
-            gallery.appendChild(slide);
+            strip.appendChild(slide);
             if (block.node !== block.img && block.node.parentNode) block.node.parentNode.removeChild(block.node);
         });
         run.gaps.forEach(function(gap) {
-            if (gap.parentNode && gap.parentNode !== gallery) gap.parentNode.removeChild(gap);
+            if (gap.parentNode && gap.parentNode !== strip) gap.parentNode.removeChild(gap);
         });
         var counter = document.createElement('div');
         counter.className = 'ry-counter';
@@ -165,84 +187,28 @@ object WebViewGallery {
     function wire(gallery) {
         var slides = Array.prototype.slice.call(gallery.querySelectorAll('.ry-slide'));
         var counter = gallery.querySelector('.ry-counter');
-        var index = 0;
-        var startX = 0, startY = 0, dx = 0, mode = null, moved = false;
-
-        function layout(pos, animate) {
-            var w = gallery.clientWidth || 1;
+        var strip = gallery.querySelector('.ry-strip');
+        function update() {
+            var mid = strip.scrollLeft + strip.clientWidth / 2;
+            var best = 0, bestDist = Infinity;
             slides.forEach(function(slide, i) {
-                var d = i - pos;
-                var ad = Math.abs(d);
-                var sign = d < 0 ? -1 : 1;
-                var tx = sign * (Math.min(ad, 1) * w * 0.15 + Math.max(0, ad - 1) * w * 0.04);
-                var scale = 1 - 0.1 * Math.min(ad, 2);
-                slide.style.transition = animate ? 'transform 0.25s ease, opacity 0.25s ease' : 'none';
-                slide.style.transform = 'translateX(' + tx + 'px) scale(' + scale + ')';
-                slide.style.zIndex = String(100 - Math.round(ad * 10));
-                slide.style.opacity = ad > 2.2 ? '0' : String(1 - 0.15 * Math.min(ad, 2));
-                slide.style.visibility = ad > 2.5 ? 'hidden' : 'visible';
+                var c = slide.offsetLeft + slide.offsetWidth / 2;
+                var dist = Math.abs(c - mid);
+                if (dist < bestDist) { bestDist = dist; best = i; }
             });
-            counter.textContent = (Math.round(Math.max(0, Math.min(slides.length - 1, pos))) + 1) + ' / ' + slides.length;
+            // Nothing to scroll: every photo is already on screen.
+            counter.style.display = strip.scrollWidth <= strip.clientWidth + 2 ? 'none' : '';
+            if (strip.scrollLeft <= 2) best = 0;
+            if (strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 2) best = slides.length - 1;
+            counter.textContent = (best + 1) + ' / ' + slides.length;
         }
-
-        function go(i) {
-            index = Math.max(0, Math.min(slides.length - 1, i));
-            layout(index, true);
-        }
-
-        gallery.addEventListener('touchstart', function(e) {
-            if (e.touches.length !== 1) return;
-            startX = e.touches[0].clientX;
-            startY = e.touches[0].clientY;
-            dx = 0;
-            mode = null;
-            moved = false;
-        }, { passive: true });
-
-        gallery.addEventListener('touchmove', function(e) {
-            if (e.touches.length !== 1) return;
-            var mx = e.touches[0].clientX - startX;
-            var my = e.touches[0].clientY - startY;
-            if (mode === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) {
-                mode = Math.abs(mx) > Math.abs(my) ? 'x' : 'y';
-            }
-            if (mode !== 'x') return;
-            e.preventDefault();
-            moved = true;
-            dx = mx;
-            var w = gallery.clientWidth * 0.6 || 1;
-            var pos = index - dx / w;
-            // Resist past the ends.
-            if (pos < 0) pos = pos / 3;
-            if (pos > slides.length - 1) pos = slides.length - 1 + (pos - slides.length + 1) / 3;
-            layout(pos, false);
-        }, { passive: false });
-
-        gallery.addEventListener('touchend', function() {
-            if (mode === 'x') {
-                var w = gallery.clientWidth * 0.6 || 1;
-                var steps = Math.round(dx / w);
-                if (steps === 0 && Math.abs(dx) > 40) steps = dx < 0 ? -1 : 1;
-                go(index - steps);
-            }
-            mode = null;
+        strip.addEventListener('scroll', update, { passive: true });
+        window.addEventListener('resize', update);
+        slides.forEach(function(slide) {
+            var img = slide.querySelector('img');
+            if (img && !img.complete) img.addEventListener('load', update);
         });
-
-        // A tap on a photo behind the front one brings it forward instead of opening it; a swipe
-        // never opens a photo.
-        gallery.addEventListener('click', function(e) {
-            var slide = e.target.closest ? e.target.closest('.ry-slide') : null;
-            var i = slides.indexOf(slide);
-            if (moved || (i >= 0 && i !== index)) {
-                e.preventDefault();
-                e.stopPropagation();
-                if (!moved && i >= 0) go(i);
-                moved = false;
-            }
-        }, true);
-
-        window.addEventListener('resize', function() { layout(index, false); });
-        layout(0, false);
+        update();
     }
 
     try {
