@@ -32,6 +32,9 @@ import me.ash.reader.BuildConfig
 import okhttp3.Cache
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import me.ash.reader.infrastructure.feedgen.FeedGeneratorInterceptor
+import me.ash.reader.infrastructure.feedgen.ZhihuFeedGenerator
+import me.ash.reader.infrastructure.feedgen.ZhihuSession
 import me.ash.reader.infrastructure.sitelogin.SiteLoginCacheInterceptor
 import me.ash.reader.infrastructure.sitelogin.SiteLoginCookieInterceptor
 import me.ash.reader.infrastructure.sitelogin.SiteLoginRepository
@@ -66,6 +69,8 @@ object OkHttpClientModule {
         context = context,
         cacheDirectory = context.cacheDir.resolve("http")
     ).newBuilder()
+        // Pages without a feed of their own (such as Zhihu profiles) get a generated one.
+        .addInterceptor(FeedGeneratorInterceptor(listOf(ZhihuFeedGenerator(ZhihuSession(context)))))
         .addInterceptor(SiteLoginCacheInterceptor(siteLoginRepository))
         .addNetworkInterceptor(UserAgentInterceptor)
         // After the User-Agent interceptor, so that logged-in sites get the WebView's User-Agent.

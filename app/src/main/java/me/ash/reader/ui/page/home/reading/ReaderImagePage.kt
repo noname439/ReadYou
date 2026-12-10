@@ -5,7 +5,13 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,9 +60,39 @@ import me.saket.telephoto.zoomable.zoomable
 
 data class ImageData(val imageUrl: String = "", val altText: String = "")
 
+/** The photos of an article, in order, and which one was tapped. */
+data class ImageGallery(val images: List<ImageData>, val initialIndex: Int) {
+    companion object {
+        /**
+         * For a tap on [tapped]: the photos of the strip it is in ([group], in order), starting
+         * at the tapped one, or just the tapped photo.
+         */
+        fun forTap(group: List<String>, tapped: ImageData): ImageGallery {
+            val images = group.filter { it.isNotBlank() && !it.startsWith("data:") }.distinct()
+            val index = images.indexOfFirst { sameImage(it, tapped.imageUrl) }
+            if (index < 0) return ImageGallery(listOf(tapped), 0)
+            return ImageGallery(
+                images.mapIndexed { i, url -> if (i == index) tapped else ImageData(url, "") },
+                index,
+            )
+        }
+
+        private fun sameImage(a: String, b: String): Boolean =
+            a == b || a.substringAfter("//") == b.substringAfter("//")
+    }
+}
+
 @Composable
 fun ReaderImageViewer(
     imageData: ImageData,
+    onDownloadImage: (String) -> Unit,
+    onDismissRequest: () -> Unit = {},
+) = ReaderImageViewer(ImageGallery(listOf(imageData), 0), onDownloadImage, onDismissRequest)
+
+/** Full-screen photos: swipe sideways to move through the article's photos, pinch to zoom. */
+@Composable
+fun ReaderImageViewer(
+    gallery: ImageGallery,
     onDownloadImage: (String) -> Unit,
     onDismissRequest: () -> Unit = {},
 ) {
@@ -72,38 +108,73 @@ fun ReaderImageViewer(
             val dialogWindowProvider = view.parent as? DialogWindowProvider
             dialogWindowProvider?.window?.setDimAmount(1f)
 
-            val zoomableState = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 4f))
-
-            val painter =
-                rememberAsyncImagePainter(
-                    ImageRequest.Builder(LocalContext.current)
-                        .addHeader("Referer", imageData.imageUrl.extractDomain() ?: "")
-                        .data(data = imageData.imageUrl)
-                        .build()
+            val images = gallery.images.ifEmpty { listOf(ImageData()) }
+            val pagerState =
+                rememberPagerState(
+                    initialPage = gallery.initialIndex.coerceIn(0, images.size - 1),
+                    pageCount = { images.size },
                 )
+            val imageData = images[pagerState.currentPage.coerceIn(0, images.size - 1)]
 
             var expanded by remember { mutableStateOf(false) }
 
-            LaunchedEffect(painter.intrinsicSize) {
-                zoomableState.setContentLocation(
-                    ZoomableContentLocation.scaledInsideAndCenterAligned(painter.intrinsicSize)
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+                beyondViewportPageCount = 1,
+                pageSpacing = 16.dp,
+                key = { it },
+            ) { page ->
+                val image = images[page]
+                val zoomableState = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 4f))
+                val painter =
+                    rememberAsyncImagePainter(
+                        ImageRequest.Builder(LocalContext.current)
+                            .addHeader("Referer", image.imageUrl.extractDomain() ?: "")
+                            .data(data = image.imageUrl)
+                            .build()
+                    )
+
+                LaunchedEffect(painter.intrinsicSize) {
+                    zoomableState.setContentLocation(
+                        ZoomableContentLocation.scaledInsideAndCenterAligned(painter.intrinsicSize)
+                    )
+                }
+
+                // Zoomed-in photos go back to full view when swiped away.
+                LaunchedEffect(pagerState.settledPage) {
+                    if (pagerState.settledPage != page) zoomableState.resetZoom(animationSpec = snap())
+                }
+
+                Image(
+                    painter = painter,
+                    contentDescription = image.altText,
+                    modifier =
+                        Modifier.zoomable(
+                                state = zoomableState,
+                                clipToBounds = true,
+                                onClick = { onDismissRequest() },
+                                onLongClick = { expanded = true },
+                            )
+                            .fillMaxSize(),
+                    alignment = Alignment.Center,
+                    contentScale = ContentScale.Inside,
                 )
             }
 
-            Image(
-                painter = painter,
-                contentDescription = imageData.altText,
-                modifier =
-                    Modifier.zoomable(
-                            state = zoomableState,
-                            clipToBounds = true,
-                            onClick = { onDismissRequest() },
-                            onLongClick = { expanded = true },
-                        )
-                        .fillMaxSize(),
-                alignment = Alignment.Center,
-                contentScale = ContentScale.Inside,
-            )
+            if (images.size > 1) {
+                Text(
+                    text = "${pagerState.currentPage + 1} / ${images.size}",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier =
+                        Modifier.align(Alignment.BottomCenter)
+                            .safeDrawingPadding()
+                            .padding(bottom = 16.dp)
+                            .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(50))
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+            }
 
             val launcher =
                 rememberLauncherForActivityResult(

@@ -119,5 +119,5 @@ images.forEach(function(img) {
         console.error("Failed to load image:", img.src);
     };
 });
-"""
+""" + WebViewGallery.SCRIPT
 }

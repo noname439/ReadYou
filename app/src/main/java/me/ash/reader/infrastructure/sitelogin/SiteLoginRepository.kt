@@ -63,6 +63,7 @@ val siteLoginPresets =
         SiteLoginPreset("The Atlantic", "theatlantic.com", "https://accounts.theatlantic.com/login/"),
         SiteLoginPreset("The New Yorker", "newyorker.com", "https://www.newyorker.com/"),
         SiteLoginPreset("Bloomberg", "bloomberg.com", "https://www.bloomberg.com/"),
+        SiteLoginPreset("知乎 Zhihu", "zhihu.com", "https://www.zhihu.com/signin"),
         SiteLoginPreset("The Washington Post", "washingtonpost.com", "https://www.washingtonpost.com/subscribe/signin/"),
     )
 

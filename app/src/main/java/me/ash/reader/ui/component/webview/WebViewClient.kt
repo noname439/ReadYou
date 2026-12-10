@@ -108,6 +108,10 @@ class WebViewClient(
                     imgs[i].pos = i;
                     imgs[i].onclick = function(event) {
                         event.preventDefault();
+                        // Photos of the strip this one is in, so full screen swipes through them.
+                        var strip = this.closest ? this.closest('.ry-gallery') : null;
+                        var srcs = strip ? Array.prototype.map.call(strip.querySelectorAll('img'), function(img) { return img.src; }) : [];
+                        if (window.RYGallery) window.RYGallery.group(JSON.stringify(srcs));
                         window.${JavaScriptInterface.NAME}.onImgTagClick(this.src, this.alt);
                     }
                 }

@@ -73,6 +73,32 @@ object WebViewLayout {
                     },
                     "RYEmbed",
                 )
+                // While a finger swipes a photo strip sideways, the page must not take the gesture
+                // for scrolling (see WebViewGallery).
+                val webView = this@apply
+                addJavascriptInterface(
+                    object {
+                        /** Called right before a tap opens a photo: the photos of its strip. */
+                        @JavascriptInterface
+                        fun group(srcsJson: String?) {
+                            PhotoGroup.last =
+                                runCatching {
+                                        kotlinx.serialization.json.Json.decodeFromString<List<String>>(
+                                            srcsJson ?: "[]"
+                                        )
+                                    }
+                                    .getOrDefault(emptyList())
+                        }
+
+                        @JavascriptInterface
+                        fun hold(active: Boolean) {
+                            mainHandler.post {
+                                webView.parent?.requestDisallowInterceptTouchEvent(active)
+                            }
+                        }
+                    },
+                    "RYGallery",
+                )
                 setSupportZoom(false)
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                     isAlgorithmicDarkeningAllowed = true
@@ -82,3 +108,11 @@ object WebViewLayout {
 }
 
 private val mainHandler = Handler(Looper.getMainLooper())
+
+/**
+ * The photos of the strip the user last tapped a photo in (empty for a photo outside a strip), so
+ * the full-screen viewer can swipe through just those.
+ */
+object PhotoGroup {
+    @Volatile var last: List<String> = emptyList()
+}

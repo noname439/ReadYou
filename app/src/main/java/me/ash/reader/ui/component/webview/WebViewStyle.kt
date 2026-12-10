@@ -433,5 +433,5 @@ body {
     text-underline-offset: 3px;
 }
 
-"""
+""" + WebViewGallery.STYLE
 }
