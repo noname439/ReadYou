@@ -224,7 +224,7 @@ object ZhihuParser {
         details.appendElement("summary").text("图片（${images.size}）")
         val moved = HashSet<Element>()
         for (img in images) {
-            val container = img.closest("figure") ?: img
+            val container = img.parents().firstOrNull { it.tagName() == "figure" } ?: img
             if (!moved.add(container)) continue
             val parent = container.parent()
             container.remove()
