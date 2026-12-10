@@ -14,6 +14,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
+import org.jsoup.nodes.Element
 
 /**
  * Feeds for Zhihu profiles. Add the profile's address as a feed:
@@ -207,7 +208,41 @@ object ZhihuParser {
     }
 
     /** One answer, article, pin, question, … as a feed item, or null for kinds it can't show. */
-    fun target(t: JsonObject, defaultType: String? = null): GeneratedItem? {
+    fun target(t: JsonObject, defaultType: String? = null): GeneratedItem? =
+        targetItem(t, defaultType)?.let { it.copy(html = foldPhotos(it.html)) }
+
+    /**
+     * Moves the item's photos (with their captions) into a folded "图片" block at the top, so the
+     * text reads without them and they open with one tap.
+     */
+    fun foldPhotos(html: String): String {
+        val doc = Jsoup.parseBodyFragment(html)
+        val body = doc.body()
+        val images = body.select("img")
+        if (images.isEmpty()) return html
+        val details = Element("details").addClass("zhihu-photos")
+        details.appendElement("summary").text("图片（${images.size}）")
+        val moved = HashSet<Element>()
+        for (img in images) {
+            val container = img.closest("figure") ?: img
+            if (!moved.add(container)) continue
+            val parent = container.parent()
+            container.remove()
+            details.appendChild(if (container.tagName() == "img") Element("p").appendChild(container) else container)
+            // Drop paragraphs and links left empty by the move.
+            var p = parent
+            while (p != null && p != body && p.tagName() in setOf("p", "a", "div", "span") &&
+                p.children().isEmpty() && p.text().isBlank()) {
+                val next = p.parent()
+                p.remove()
+                p = next
+            }
+        }
+        body.prependChild(details)
+        return body.html()
+    }
+
+    private fun targetItem(t: JsonObject, defaultType: String?): GeneratedItem? {
         val id = t.str("id") ?: return null
         val author = t.obj("author")?.str("name")
         return when (t.str("type") ?: defaultType) {

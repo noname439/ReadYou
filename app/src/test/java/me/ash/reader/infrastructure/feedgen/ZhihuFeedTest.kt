@@ -68,4 +68,19 @@ class ZhihuFeedTest {
         assertEquals("一二三四五六七八九十一二三四五六七八九十…", ZhihuParser.shortTitle("一二三四五六七八九十一二三四五六七八九十一二三"))
         assertEquals("短", ZhihuParser.shortTitle("短"))
     }
+
+    @Test
+    fun photosAreFoldedAtTheTop() {
+        val html = ZhihuParser.foldPhotos(
+            "<p>文字一</p><figure><img src=\"https://a/1.jpg\"><figcaption>说明</figcaption></figure><p>文字二</p><p><img src=\"https://a/2.jpg\"></p>"
+        )
+        assertTrue(html.trimStart().startsWith("<details class=\"zhihu-photos\">"))
+        assertTrue(html.contains("<summary>图片（2）</summary>"))
+        assertTrue(html.contains("说明"))
+        val afterFold = html.substringAfter("</details>")
+        assertFalse(afterFold.contains("<img"))
+        assertFalse(afterFold.contains("<p></p>"))
+        assertTrue(afterFold.contains("文字一") && afterFold.contains("文字二"))
+        assertEquals("<p>无图</p>", ZhihuParser.foldPhotos("<p>无图</p>"))
+    }
 }
