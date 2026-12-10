@@ -209,26 +209,25 @@ object ZhihuParser {
 
     /** One answer, article, pin, question, … as a feed item, or null for kinds it can't show. */
     fun target(t: JsonObject, defaultType: String? = null): GeneratedItem? =
-        targetItem(t, defaultType)?.let { it.copy(html = foldPhotos(it.html)) }
+        targetItem(t, defaultType)?.let { it.copy(html = photosFirst(it.html)) }
 
     /**
-     * Moves the item's photos (with their captions) into a folded "图片" block at the top, so the
-     * text reads without them and they open with one tap.
+     * Moves the item's photos (with their captions) to the top, one after another, so that the
+     * reader shows them as one swipeable photo stack above the text (see WebViewScript).
      */
-    fun foldPhotos(html: String): String {
+    fun photosFirst(html: String): String {
         val doc = Jsoup.parseBodyFragment(html)
         val body = doc.body()
         val images = body.select("img")
         if (images.isEmpty()) return html
-        val details = Element("details").addClass("zhihu-photos")
-        details.appendElement("summary").text("图片（${images.size}）")
+        val photos = ArrayList<Element>()
         val moved = HashSet<Element>()
         for (img in images) {
             val container = img.parents().firstOrNull { it.tagName() == "figure" } ?: img
             if (!moved.add(container)) continue
             val parent = container.parent()
             container.remove()
-            details.appendChild(if (container.tagName() == "img") Element("p").appendChild(container) else container)
+            photos.add(if (container.tagName() == "img") Element("p").appendChild(container) else container)
             // Drop paragraphs and links left empty by the move.
             var p = parent
             while (p != null && p != body && p.tagName() in setOf("p", "a", "div", "span") &&
@@ -238,7 +237,7 @@ object ZhihuParser {
                 p = next
             }
         }
-        body.prependChild(details)
+        photos.asReversed().forEach { body.prependChild(it) }
         return body.html()
     }
 

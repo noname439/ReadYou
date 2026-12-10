@@ -70,17 +70,13 @@ class ZhihuFeedTest {
     }
 
     @Test
-    fun photosAreFoldedAtTheTop() {
-        val html = ZhihuParser.foldPhotos(
+    fun photosComeFirst() {
+        val html = ZhihuParser.photosFirst(
             "<p>文字一</p><figure><img src=\"https://a/1.jpg\"><figcaption>说明</figcaption></figure><p>文字二</p><p><img src=\"https://a/2.jpg\"></p>"
-        )
-        assertTrue(html.trimStart().startsWith("<details class=\"zhihu-photos\">"))
-        assertTrue(html.contains("<summary>图片（2）</summary>"))
-        assertTrue(html.contains("说明"))
-        val afterFold = html.substringAfter("</details>")
-        assertFalse(afterFold.contains("<img"))
-        assertFalse(afterFold.contains("<p></p>"))
-        assertTrue(afterFold.contains("文字一") && afterFold.contains("文字二"))
-        assertEquals("<p>无图</p>", ZhihuParser.foldPhotos("<p>无图</p>"))
+        ).replace("\n", "").replace(" ", "")
+        assertTrue(html, html.startsWith("<figure><imgsrc=\"https://a/1.jpg\"><figcaption>说明</figcaption></figure><p><imgsrc=\"https://a/2.jpg\"></p><p>文字一</p>"))
+        assertFalse(html.contains("<p></p>"))
+        assertTrue(html.endsWith("<p>文字二</p>"))
+        assertEquals("<p>无图</p>", ZhihuParser.photosFirst("<p>无图</p>"))
     }
 }
