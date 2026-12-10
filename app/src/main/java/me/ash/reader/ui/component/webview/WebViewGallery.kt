@@ -2,9 +2,9 @@ package me.ash.reader.ui.component.webview
 
 /**
  * Photo strips in the WebView reader: two or more photos in a row (no text between them) become one
- * horizontally scrolling strip, so a run of photos takes the height of one. Scrolling is the
- * WebView's own, snapping to each photo. Tapping a photo opens it as before. Photos are never
- * hidden: the folded 图片 block of an earlier test build is unwrapped.
+ * strip that pages sideways, so a run of photos takes the height of one. Each photo keeps its full
+ * width and proportions, like any other photo. Photos are never hidden: the folded 图片 block of
+ * an earlier test build is unwrapped.
  */
 object WebViewGallery {
 
@@ -12,43 +12,31 @@ object WebViewGallery {
 /* Photo strips (see WebViewGallery) */
 .ry-gallery {
     position: relative;
-    margin: 1em calc(0px - var(--text-margin)) !important;
+    margin: 0.5em calc(0px - var(--text-margin) + var(--img-margin)) 0 !important;
 }
 .ry-gallery .ry-strip {
     display: flex;
+    align-items: flex-start;
     gap: 8px;
-    height: min(72vw, 360px);
-    padding: 0 var(--text-margin);
-    overflow-x: auto;
-    overflow-y: hidden;
-    scroll-snap-type: x mandatory;
-    scroll-padding: 0 var(--text-margin);
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-}
-.ry-gallery .ry-strip::-webkit-scrollbar {
-    display: none;
+    overflow: hidden;
+    touch-action: pan-y;
+    transition: height 0.25s ease;
 }
 .ry-gallery .ry-slide {
     position: relative;
-    flex: 0 0 auto;
-    height: 100%;
-    max-width: 85%;
-    scroll-snap-align: center;
-    border-radius: 12px;
+    flex: 0 0 100%;
+    width: 100%;
+    border-radius: var(--img-border-radius);
     overflow: hidden;
-    background: rgba(127, 127, 127, 0.12);
 }
 .ry-gallery .ry-slide img {
     display: block;
-    width: auto !important;
-    min-width: 40vw;
-    height: 100% !important;
+    width: 100% !important;
+    height: auto !important;
     max-width: 100% !important;
     margin: 0 !important;
     border: 0 !important;
     border-radius: 0 !important;
-    object-fit: cover;
 }
 .ry-gallery .ry-caption {
     position: absolute;
@@ -64,7 +52,7 @@ object WebViewGallery {
 .ry-gallery .ry-counter {
     position: absolute;
     top: 8px;
-    right: calc(var(--text-margin) + 8px);
+    right: 8px;
     z-index: 2;
     padding: 1px 8px;
     border-radius: 10px;
@@ -77,8 +65,11 @@ object WebViewGallery {
 """
 
     const val SCRIPT: String = """
-// Photo strips: two or more photos in a row become one horizontally scrolling strip, so they take
-// the height of one photo. Scrolling is the WebView's own, with snapping to each photo.
+// Photo strips: two or more photos in a row become one horizontal strip, so they take the height of
+// one photo. Each photo is shown full width at its own proportions, like any other photo; the strip
+// takes the height of the photo on screen. A sideways swipe moves to the next or previous photo, like a pager: a short flick is
+// enough. While a finger moves sideways on a strip, the app is told not to take the gesture for
+// scrolling the page (window.RYGallery).
 (function() {
     var article = document.querySelector('article') || document.body;
 
@@ -184,29 +175,109 @@ object WebViewGallery {
         wire(gallery);
     }
 
+    function hold(active) {
+        try {
+            if (window.RYGallery) window.RYGallery.hold(active);
+        } catch (err) {}
+    }
+
     function wire(gallery) {
         var slides = Array.prototype.slice.call(gallery.querySelectorAll('.ry-slide'));
         var counter = gallery.querySelector('.ry-counter');
         var strip = gallery.querySelector('.ry-strip');
-        function update() {
-            var mid = strip.scrollLeft + strip.clientWidth / 2;
+        var index = 0;
+        var startX = 0, startY = 0, startTime = 0, startScroll = 0, startIndex = 0;
+        var dx = 0, mode = null, moved = false;
+
+        function maxScroll() {
+            return Math.max(0, strip.scrollWidth - strip.clientWidth);
+        }
+
+        function leftFor(i) {
+            var slide = slides[i];
+            var left = slide.offsetLeft - (strip.clientWidth - slide.offsetWidth) / 2;
+            return Math.max(0, Math.min(maxScroll(), left));
+        }
+
+        function nearest() {
             var best = 0, bestDist = Infinity;
             slides.forEach(function(slide, i) {
-                var c = slide.offsetLeft + slide.offsetWidth / 2;
-                var dist = Math.abs(c - mid);
+                var dist = Math.abs(leftFor(i) - strip.scrollLeft);
                 if (dist < bestDist) { bestDist = dist; best = i; }
             });
-            // Nothing to scroll: every photo is already on screen.
-            counter.style.display = strip.scrollWidth <= strip.clientWidth + 2 ? 'none' : '';
-            if (strip.scrollLeft <= 2) best = 0;
-            if (strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 2) best = slides.length - 1;
-            counter.textContent = (best + 1) + ' / ' + slides.length;
+            return best;
         }
-        strip.addEventListener('scroll', update, { passive: true });
-        window.addEventListener('resize', update);
+
+        function update() {
+            var h = slides[index].offsetHeight;
+            if (h > 0) strip.style.height = h + 'px';
+            counter.style.display = maxScroll() <= 2 ? 'none' : '';
+            counter.textContent = (index + 1) + ' / ' + slides.length;
+        }
+
+        function go(i, smooth) {
+            index = Math.max(0, Math.min(slides.length - 1, i));
+            var left = leftFor(index);
+            if (smooth && strip.scrollTo) strip.scrollTo({ left: left, behavior: 'smooth' });
+            else strip.scrollLeft = left;
+            update();
+        }
+
+        strip.addEventListener('touchstart', function(e) {
+            if (e.touches.length !== 1) return;
+            startX = e.touches[0].clientX;
+            startY = e.touches[0].clientY;
+            startTime = Date.now();
+            startScroll = strip.scrollLeft;
+            startIndex = nearest();
+            dx = 0;
+            mode = null;
+            moved = false;
+            hold(true);
+        }, { passive: true });
+
+        strip.addEventListener('touchmove', function(e) {
+            if (e.touches.length !== 1) return;
+            var mx = e.touches[0].clientX - startX;
+            var my = e.touches[0].clientY - startY;
+            if (mode === null && (Math.abs(mx) > 6 || Math.abs(my) > 6)) {
+                mode = Math.abs(mx) >= Math.abs(my) ? 'x' : 'y';
+                if (mode === 'y') hold(false);
+            }
+            if (mode !== 'x') return;
+            e.preventDefault();
+            moved = true;
+            dx = mx;
+            strip.scrollLeft = startScroll - dx;
+        }, { passive: false });
+
+        function end() {
+            if (mode === 'x') {
+                var dt = Math.max(1, Date.now() - startTime);
+                var fast = Math.abs(dx) / dt > 0.25;
+                var target = startIndex;
+                if (Math.abs(dx) > 30 || (fast && Math.abs(dx) > 10)) target = startIndex + (dx < 0 ? 1 : -1);
+                go(target, true);
+            }
+            mode = null;
+            hold(false);
+        }
+        strip.addEventListener('touchend', end);
+        strip.addEventListener('touchcancel', end);
+
+        // A swipe never opens a photo.
+        strip.addEventListener('click', function(e) {
+            if (moved) {
+                e.preventDefault();
+                e.stopPropagation();
+                moved = false;
+            }
+        }, true);
+
+        window.addEventListener('resize', function() { go(index, false); });
         slides.forEach(function(slide) {
             var img = slide.querySelector('img');
-            if (img && !img.complete) img.addEventListener('load', update);
+            if (img && !img.complete) img.addEventListener('load', function() { go(index, false); });
         });
         update();
     }

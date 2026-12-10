@@ -81,7 +81,7 @@ fun ReadingPage(
     var isReaderScrollingDown by remember { mutableStateOf(false) }
     var showFullScreenImageViewer by remember { mutableStateOf(false) }
 
-    var currentImageData by remember { mutableStateOf(ImageData()) }
+    var currentGallery by remember { mutableStateOf(ImageGallery(listOf(ImageData()), 0)) }
 
     val isShowToolBar =
         if (LocalReadingAutoHideToolbar.current.value) {
@@ -278,7 +278,12 @@ fun ReadingPage(
                                             scrollState = scrollState,
                                             listState = listState,
                                             onImageClick = { imgUrl, altText ->
-                                                currentImageData = ImageData(imgUrl, altText)
+                                                currentGallery =
+                                                    ImageGallery.forTap(
+                                                        html = content.text ?: "",
+                                                        baseUrl = link,
+                                                        tapped = ImageData(imgUrl, altText),
+                                                    )
                                                 showFullScreenImageViewer = true
                                             },
                                         )
@@ -356,7 +361,7 @@ fun ReadingPage(
     if (showFullScreenImageViewer) {
 
         ReaderImageViewer(
-            imageData = currentImageData,
+            gallery = currentGallery,
             onDownloadImage = {
                 viewModel.downloadImage(
                     it,

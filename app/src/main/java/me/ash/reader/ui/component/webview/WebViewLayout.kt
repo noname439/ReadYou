@@ -73,6 +73,20 @@ object WebViewLayout {
                     },
                     "RYEmbed",
                 )
+                // While a finger swipes a photo strip sideways, the page must not take the gesture
+                // for scrolling (see WebViewGallery).
+                val webView = this@apply
+                addJavascriptInterface(
+                    object {
+                        @JavascriptInterface
+                        fun hold(active: Boolean) {
+                            mainHandler.post {
+                                webView.parent?.requestDisallowInterceptTouchEvent(active)
+                            }
+                        }
+                    },
+                    "RYGallery",
+                )
                 setSupportZoom(false)
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                     isAlgorithmicDarkeningAllowed = true
