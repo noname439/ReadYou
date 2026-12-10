@@ -61,4 +61,11 @@ class ZhihuFeedTest {
         val xml = RssWriter.write(feed)
         assertTrue(xml.contains("<title>回答了问题：a &lt; b</title>"))
     }
+
+    @Test
+    fun pinTitlesAreShort() {
+        assertEquals("今天天气不错", ZhihuParser.shortTitle("今天天气不错。我们去公园散步吧，顺便买点水果回来"))
+        assertEquals("一二三四五六七八九十一二三四五六七八九十…", ZhihuParser.shortTitle("一二三四五六七八九十一二三四五六七八九十一二三"))
+        assertEquals("短", ZhihuParser.shortTitle("短"))
+    }
 }

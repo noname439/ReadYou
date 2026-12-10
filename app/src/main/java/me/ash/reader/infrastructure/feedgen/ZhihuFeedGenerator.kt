@@ -235,8 +235,11 @@ object ZhihuParser {
             "pin" -> {
                 val html = pinHtml(t)
                 GeneratedItem(
-                    title = t.str("excerpt_title")?.let { Jsoup.parse(it).text() }?.takeIf { it.isNotBlank() }
-                        ?: Jsoup.parse(html).text().take(60).ifBlank { "想法" },
+                    // The full text follows right below, so the title only needs to tell pins apart.
+                    title = shortTitle(
+                        t.str("excerpt_title")?.let { Jsoup.parse(it).text() }?.takeIf { it.isNotBlank() }
+                            ?: Jsoup.parse(html).text()
+                    ).ifBlank { "想法" },
                     link = "https://www.zhihu.com/pin/$id",
                     html = html,
                     published = (t.long("created") ?: t.long("created_time"))?.times(1000),
@@ -284,6 +287,14 @@ object ZhihuParser {
                 )
             else -> null
         }
+    }
+
+    /** The first sentence of [text], at most [max] characters. */
+    fun shortTitle(text: String, max: Int = 20): String {
+        val trimmed = text.trim()
+        val end = trimmed.indexOfFirst { it in "。！？!?\n" }
+        val sentence = if (end in 1..max) trimmed.substring(0, end) else trimmed
+        return if (sentence.length <= max) sentence else sentence.take(max).trimEnd() + "…"
     }
 
     private fun pinHtml(pin: JsonObject): String {
