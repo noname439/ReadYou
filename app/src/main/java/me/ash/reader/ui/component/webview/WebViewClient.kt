@@ -9,6 +9,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import me.ash.reader.infrastructure.html.XPosts
 import me.ash.reader.infrastructure.media.EmbeddedVideos
 import me.ash.reader.ui.ext.isUrl
 import java.io.ByteArrayInputStream
@@ -32,7 +33,8 @@ class WebViewClient(
         // Embedded YouTube/Vimeo players are hosted on a small page served under the app's
         // https origin (see EmbeddedVideos), which gives YouTube the Referer it requires.
         if (url != null && url.startsWith(EmbeddedVideos.appOrigin)) {
-            val html = EmbeddedVideos.wrapperHtmlFor(url)
+            // Posts from X get a similar page that loads X's embed (see XPosts).
+            val html = XPosts.wrapperHtmlFor(url) ?: EmbeddedVideos.wrapperHtmlFor(url)
             return WebResourceResponse(
                 "text/html",
                 "UTF-8",

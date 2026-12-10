@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import java.util.Date
 import me.ash.reader.infrastructure.media.EmbeddedVideo
 import me.ash.reader.infrastructure.media.MediaSpec
+import me.ash.reader.infrastructure.html.XPosts
 import me.ash.reader.infrastructure.preference.LocalReadingRenderer
 import me.ash.reader.infrastructure.preference.LocalReadingSubheadUpperCase
 import me.ash.reader.infrastructure.preference.ReadingRendererPreference
@@ -116,6 +118,13 @@ fun Content(
                 }
             }
 
+    // Posts from X show as a card with their text, author and a link (see XPosts).
+    val nativeContent =
+        remember(content, renderer) {
+            if (renderer == ReadingRendererPreference.NativeComponent) XPosts.toStaticCards(content)
+            else content
+        }
+
     if (isLoading) {
         Column { LoadingIndicator(modifier = Modifier.size(56.dp)) }
     } else {
@@ -185,7 +194,7 @@ fun Content(
                             context = context,
                             subheadUpperCase = subheadUpperCase.value,
                             link = link ?: "",
-                            content = content,
+                            content = nativeContent,
                             onImageClick = onImageClick,
                             onLinkClick = { uriHandler.openUri(it) },
                         )
