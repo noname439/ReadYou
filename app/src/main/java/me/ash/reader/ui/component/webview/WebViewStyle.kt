@@ -195,6 +195,38 @@ iframe.ry-video {
     background: #000;
 }
 
+/* Posts from X: a card, replaced by X's own embed once it has loaded */
+.ry-x-post {
+    margin: 1em 0 !important;
+}
+
+blockquote.ry-x-post-card {
+    margin: 0 !important;
+    padding: 0.75em 1em !important;
+    border: 1px solid var(--blockquote-border-color) !important;
+    border-radius: 12px !important;
+}
+
+blockquote.ry-x-post-card p {
+    margin: 0.4em 0 !important;
+}
+
+blockquote.ry-x-post-card .ry-x-post-author,
+blockquote.ry-x-post-card .ry-x-post-link {
+    font-size: 0.85em !important;
+}
+
+iframe.ry-x-post-frame {
+    display: block;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 0;
+    margin: 0 !important;
+    border: 0;
+    border-radius: 0 !important;
+    background: transparent;
+}
+
 audio {
     display: block;
     width: 100% !important;
