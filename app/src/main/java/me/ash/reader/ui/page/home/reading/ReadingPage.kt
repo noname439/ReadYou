@@ -55,6 +55,7 @@ import me.ash.reader.ui.ext.showToast
 import me.ash.reader.ui.page.adaptive.ArticleListReaderViewModel
 import me.ash.reader.ui.page.adaptive.NavigationAction
 import me.ash.reader.ui.page.adaptive.ReaderState
+import me.ash.reader.ui.component.webview.PhotoGroup
 import me.ash.reader.ui.page.home.reading.tts.TtsButton
 
 private const val UPWARD = 1
@@ -280,8 +281,7 @@ fun ReadingPage(
                                             onImageClick = { imgUrl, altText ->
                                                 currentGallery =
                                                     ImageGallery.forTap(
-                                                        html = content.text ?: "",
-                                                        baseUrl = link,
+                                                        group = PhotoGroup.last,
                                                         tapped = ImageData(imgUrl, altText),
                                                     )
                                                 showFullScreenImageViewer = true

@@ -54,7 +54,6 @@ import me.ash.reader.R
 import me.ash.reader.ui.ext.extractDomain
 import me.ash.reader.ui.ext.showToast
 import me.saket.telephoto.zoomable.ZoomSpec
-import org.jsoup.Jsoup
 import me.saket.telephoto.zoomable.ZoomableContentLocation
 import me.saket.telephoto.zoomable.rememberZoomableState
 import me.saket.telephoto.zoomable.zoomable
@@ -65,26 +64,15 @@ data class ImageData(val imageUrl: String = "", val altText: String = "")
 data class ImageGallery(val images: List<ImageData>, val initialIndex: Int) {
     companion object {
         /**
-         * The photos of the article [html] for a tap on [tapped]: every photo in the article, so
-         * that the viewer can swipe through them, starting at the tapped one.
+         * For a tap on [tapped]: the photos of the strip it is in ([group], in order), starting
+         * at the tapped one, or just the tapped photo.
          */
-        fun forTap(html: String, baseUrl: String?, tapped: ImageData): ImageGallery {
-            val images =
-                runCatching {
-                        Jsoup.parse(html, baseUrl ?: "")
-                            .select("img")
-                            .mapNotNull { img ->
-                                val src = img.absUrl("src").ifBlank { img.attr("src") }
-                                if (src.isBlank() || src.startsWith("data:")) null
-                                else ImageData(src, img.attr("alt"))
-                            }
-                            .distinctBy { it.imageUrl }
-                    }
-                    .getOrDefault(emptyList())
-            val index = images.indexOfFirst { sameImage(it.imageUrl, tapped.imageUrl) }
+        fun forTap(group: List<String>, tapped: ImageData): ImageGallery {
+            val images = group.filter { it.isNotBlank() && !it.startsWith("data:") }.distinct()
+            val index = images.indexOfFirst { sameImage(it, tapped.imageUrl) }
             if (index < 0) return ImageGallery(listOf(tapped), 0)
             return ImageGallery(
-                images.toMutableList().also { it[index] = tapped },
+                images.mapIndexed { i, url -> if (i == index) tapped else ImageData(url, "") },
                 index,
             )
         }
